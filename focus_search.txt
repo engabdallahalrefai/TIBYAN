@@ -1,0 +1,183 @@
+﻿
+  lib\features\auth\screens\login_screen.dart:136:                          borderSide: const BorderSide(color: AppColors.border),
+  lib\features\auth\screens\login_screen.dart:137:                        ),
+> lib\features\auth\screens\login_screen.dart:138:                        focusedBorder: OutlineInputBorder(
+  lib\features\auth\screens\login_screen.dart:139:                          borderRadius: BorderRadius.circular(14),
+  lib\features\auth\screens\login_screen.dart:140:                          borderSide: const BorderSide(
+  lib\features\auth\screens\login_screen.dart:141:                            color: AppColors.primary,
+  lib\features\auth\screens\login_screen.dart:142:                            width: 1.5,
+  lib\features\auth\screens\login_screen.dart:199:                          borderSide: const BorderSide(color: AppColors.border),
+  lib\features\auth\screens\login_screen.dart:200:                        ),
+> lib\features\auth\screens\login_screen.dart:201:                        focusedBorder: OutlineInputBorder(
+  lib\features\auth\screens\login_screen.dart:202:                          borderRadius: BorderRadius.circular(14),
+  lib\features\auth\screens\login_screen.dart:203:                          borderSide: const BorderSide(
+  lib\features\auth\screens\login_screen.dart:204:                            color: AppColors.primary,
+  lib\features\auth\screens\login_screen.dart:205:                            width: 1.5,
+  lib\features\mushaf\screens\mushaf_screen.dart:277:    switch (tool) {
+  lib\features\mushaf\screens\mushaf_screen.dart:278:      case MushafTool.tracking:
+> lib\features\mushaf\screens\mushaf_screen.dart:279:        return Icons.highlight_alt_rounded;
+  lib\features\mushaf\screens\mushaf_screen.dart:280:      case MushafTool.note:
+  lib\features\mushaf\screens\mushaf_screen.dart:281:        return Icons.edit_rounded;
+  lib\features\mushaf\screens\mushaf_screen.dart:282:      case MushafTool.repetition:
+  lib\features\mushaf\screens\mushaf_screen.dart:283:        return Icons.replay_rounded;
+  lib\features\mushaf\screens\mushaf_screen.dart:476:      if (point.dy > maxY) maxY = point.dy;
+  lib\features\mushaf\screens\mushaf_screen.dart:477:    }
+> lib\features\mushaf\screens\mushaf_screen.dart:478:    return Rect.fromLTRB(minX, minY, maxX, maxY);
+  lib\features\mushaf\screens\mushaf_screen.dart:479:  }
+  lib\features\mushaf\screens\mushaf_screen.dart:480:
+  lib\features\mushaf\screens\mushaf_screen.dart:481:  double _distanceToSegment(Offset point, Offset a, Offset b) {
+  lib\features\mushaf\screens\mushaf_screen.dart:482:    final segment = b - a;
+  lib\features\mushaf\screens\mushaf_screen.dart:1193:      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+  lib\features\mushaf\screens\mushaf_screen.dart:1194:      decoration: BoxDecoration(
+> lib\features\mushaf\screens\mushaf_screen.dart:1195:        color: const Color(0xFFFFFEFA).withValues(alpha: 0.97),
+  lib\features\mushaf\screens\mushaf_screen.dart:1196:        borderRadius: BorderRadius.circular(13),
+  lib\features\mushaf\screens\mushaf_screen.dart:1197:        border: Border.all(color: const Color(0xFFD8D1C0), width: 0.8),
+  lib\features\mushaf\screens\mushaf_screen.dart:1198:        boxShadow: [
+  lib\features\mushaf\screens\mushaf_screen.dart:1199:          BoxShadow(
+> lib\features\mushaf\screens\mushaf_screen.dart:1200:            color: Colors.black.withValues(alpha: 0.07),
+  lib\features\mushaf\screens\mushaf_screen.dart:1201:            blurRadius: 9,
+  lib\features\mushaf\screens\mushaf_screen.dart:1202:            offset: const Offset(0, 2),
+  lib\features\mushaf\screens\mushaf_screen.dart:1203:          ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1204:        ],
+  lib\features\mushaf\screens\mushaf_screen.dart:1276:      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+  lib\features\mushaf\screens\mushaf_screen.dart:1277:      decoration: BoxDecoration(
+> lib\features\mushaf\screens\mushaf_screen.dart:1278:        color: foreground.withValues(alpha: 0.09),
+  lib\features\mushaf\screens\mushaf_screen.dart:1279:        borderRadius: BorderRadius.circular(8),
+  lib\features\mushaf\screens\mushaf_screen.dart:1280:      ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1281:      child: Row(
+  lib\features\mushaf\screens\mushaf_screen.dart:1282:        mainAxisSize: MainAxisSize.min,
+  lib\features\mushaf\screens\mushaf_screen.dart:1307:      alignment: Alignment.center,
+  lib\features\mushaf\screens\mushaf_screen.dart:1308:      decoration: BoxDecoration(
+> lib\features\mushaf\screens\mushaf_screen.dart:1309:        color: active ? color.withValues(alpha: 0.13) : Colors.grey.shade100,
+  lib\features\mushaf\screens\mushaf_screen.dart:1310:        borderRadius: BorderRadius.circular(8),
+  lib\features\mushaf\screens\mushaf_screen.dart:1311:        border: Border.all(
+> lib\features\mushaf\screens\mushaf_screen.dart:1312:          color: active ? color.withValues(alpha: 0.5) : Colors.grey.shade300,
+  lib\features\mushaf\screens\mushaf_screen.dart:1313:          width: active ? 1 : 0.7,
+  lib\features\mushaf\screens\mushaf_screen.dart:1314:        ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1315:      ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1316:      child: Text(
+  lib\features\mushaf\screens\mushaf_screen.dart:1344:          decoration: BoxDecoration(
+  lib\features\mushaf\screens\mushaf_screen.dart:1345:            color: active
+> lib\features\mushaf\screens\mushaf_screen.dart:1346:                ? color.withValues(alpha: 0.13)
+  lib\features\mushaf\screens\mushaf_screen.dart:1347:                : Colors.grey.shade100,
+  lib\features\mushaf\screens\mushaf_screen.dart:1348:            borderRadius: BorderRadius.circular(8),
+  lib\features\mushaf\screens\mushaf_screen.dart:1349:            border: Border.all(
+  lib\features\mushaf\screens\mushaf_screen.dart:1350:              color: active
+> lib\features\mushaf\screens\mushaf_screen.dart:1351:                  ? color.withValues(alpha: 0.5)
+  lib\features\mushaf\screens\mushaf_screen.dart:1352:                  : Colors.grey.shade300,
+  lib\features\mushaf\screens\mushaf_screen.dart:1353:              width: active ? 1 : 0.7,
+  lib\features\mushaf\screens\mushaf_screen.dart:1354:            ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1355:          ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1483:                          strokes: currentStrokes,
+  lib\features\mushaf\screens\mushaf_screen.dart:1484:                          activeStroke: activeStroke,
+> lib\features\mushaf\screens\mushaf_screen.dart:1485:                          glowOpacity: 0.06 + (_notePulse.value * 0.12),
+  lib\features\mushaf\screens\mushaf_screen.dart:1486:                        ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1487:                        size: Size.infinite,
+  lib\features\mushaf\screens\mushaf_screen.dart:1488:                      );
+  lib\features\mushaf\screens\mushaf_screen.dart:1489:                    },
+  lib\features\mushaf\screens\mushaf_screen.dart:1535:              padding: const EdgeInsets.all(8),
+  lib\features\mushaf\screens\mushaf_screen.dart:1536:              decoration: BoxDecoration(
+> lib\features\mushaf\screens\mushaf_screen.dart:1537:                color: Colors.white.withValues(alpha: 0.97),
+  lib\features\mushaf\screens\mushaf_screen.dart:1538:                borderRadius: BorderRadius.circular(18),
+  lib\features\mushaf\screens\mushaf_screen.dart:1539:                border: Border.all(
+> lib\features\mushaf\screens\mushaf_screen.dart:1540:                  color: AppColors.border.withValues(alpha: 0.75),
+  lib\features\mushaf\screens\mushaf_screen.dart:1541:                ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1542:                boxShadow: [
+  lib\features\mushaf\screens\mushaf_screen.dart:1543:                  BoxShadow(
+> lib\features\mushaf\screens\mushaf_screen.dart:1544:                    color: Colors.black.withValues(alpha: 0.10),
+  lib\features\mushaf\screens\mushaf_screen.dart:1545:                    blurRadius: 14,
+  lib\features\mushaf\screens\mushaf_screen.dart:1546:                    offset: const Offset(0, 4),
+  lib\features\mushaf\screens\mushaf_screen.dart:1547:                  ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1548:                ],
+  lib\features\mushaf\screens\mushaf_screen.dart:1617:                  color: AppColors.primary,
+  lib\features\mushaf\screens\mushaf_screen.dart:1618:                  elevation: 5,
+> lib\features\mushaf\screens\mushaf_screen.dart:1619:                  shadowColor: Colors.black.withValues(alpha: 0.18),
+  lib\features\mushaf\screens\mushaf_screen.dart:1620:                  shape: const CircleBorder(),
+  lib\features\mushaf\screens\mushaf_screen.dart:1621:                  child: InkWell(
+  lib\features\mushaf\screens\mushaf_screen.dart:1622:                    customBorder: const CircleBorder(),
+  lib\features\mushaf\screens\mushaf_screen.dart:1623:                    onTap: () {
+  lib\features\mushaf\screens\mushaf_screen.dart:1684:      child: Material(
+  lib\features\mushaf\screens\mushaf_screen.dart:1685:        color: selected
+> lib\features\mushaf\screens\mushaf_screen.dart:1686:            ? color.withValues(alpha: 0.14)
+  lib\features\mushaf\screens\mushaf_screen.dart:1687:            : const Color(0xFFF6F8F9),
+  lib\features\mushaf\screens\mushaf_screen.dart:1688:        borderRadius: BorderRadius.circular(11),
+  lib\features\mushaf\screens\mushaf_screen.dart:1689:        child: InkWell(
+  lib\features\mushaf\screens\mushaf_screen.dart:1690:          borderRadius: BorderRadius.circular(11),
+  lib\features\mushaf\screens\mushaf_screen.dart:1699:              border: Border.all(
+  lib\features\mushaf\screens\mushaf_screen.dart:1700:                color: selected
+> lib\features\mushaf\screens\mushaf_screen.dart:1701:                    ? color.withValues(alpha: 0.65)
+> lib\features\mushaf\screens\mushaf_screen.dart:1702:                    : Colors.black.withValues(alpha: 0.045),
+  lib\features\mushaf\screens\mushaf_screen.dart:1703:                width: selected ? 1.2 : 0.7,
+  lib\features\mushaf\screens\mushaf_screen.dart:1704:              ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1705:            ),
+  lib\features\mushaf\screens\mushaf_screen.dart:1706:            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+  lib\features\mushaf\screens\mushaf_screen.dart:1767:      content: TextField(
+  lib\features\mushaf\screens\mushaf_screen.dart:1768:        controller: _controller,
+> lib\features\mushaf\screens\mushaf_screen.dart:1769:        autofocus: true,
+  lib\features\mushaf\screens\mushaf_screen.dart:1770:        maxLines: 4,
+  lib\features\mushaf\screens\mushaf_screen.dart:1771:        minLines: 2,
+  lib\features\mushaf\screens\mushaf_screen.dart:1772:        textDirection: TextDirection.rtl,
+  lib\features\mushaf\screens\mushaf_screen.dart:1773:        decoration: const InputDecoration(
+  lib\features\mushaf\screens\mushaf_screen.dart:1811:  final List<_MushafStroke> strokes;
+  lib\features\mushaf\screens\mushaf_screen.dart:1812:  final _MushafStroke? activeStroke;
+> lib\features\mushaf\screens\mushaf_screen.dart:1813:  final double glowOpacity;
+  lib\features\mushaf\screens\mushaf_screen.dart:1814:
+  lib\features\mushaf\screens\mushaf_screen.dart:1815:  const _MushafDrawingPainter({
+  lib\features\mushaf\screens\mushaf_screen.dart:1816:    required this.strokes,
+  lib\features\mushaf\screens\mushaf_screen.dart:1817:    required this.activeStroke,
+> lib\features\mushaf\screens\mushaf_screen.dart:1818:    required this.glowOpacity,
+  lib\features\mushaf\screens\mushaf_screen.dart:1819:  });
+  lib\features\mushaf\screens\mushaf_screen.dart:1820:
+  lib\features\mushaf\screens\mushaf_screen.dart:1821:  Color _colorForTool(MushafTool tool) {
+  lib\features\mushaf\screens\mushaf_screen.dart:1822:    switch (tool) {
+  lib\features\mushaf\screens\mushaf_screen.dart:1850:      if (point.dy > maxY) maxY = point.dy;
+  lib\features\mushaf\screens\mushaf_screen.dart:1851:    }
+> lib\features\mushaf\screens\mushaf_screen.dart:1852:    return Rect.fromLTRB(minX, minY, maxX, maxY);
+  lib\features\mushaf\screens\mushaf_screen.dart:1853:  }
+  lib\features\mushaf\screens\mushaf_screen.dart:1854:
+  lib\features\mushaf\screens\mushaf_screen.dart:1855:  void _drawShape(
+  lib\features\mushaf\screens\mushaf_screen.dart:1856:    Canvas canvas,
+  lib\features\mushaf\screens\mushaf_screen.dart:1936:    if (stroke.note != null && stroke.note!.isNotEmpty) {
+  lib\features\mushaf\screens\mushaf_screen.dart:1937:      final glowPaint = Paint()
+> lib\features\mushaf\screens\mushaf_screen.dart:1938:        ..color = baseColor.withValues(alpha: glowOpacity)
+  lib\features\mushaf\screens\mushaf_screen.dart:1939:        ..strokeWidth = (isTracking ? 25 : 4) + 7
+  lib\features\mushaf\screens\mushaf_screen.dart:1940:        ..strokeCap = StrokeCap.round
+  lib\features\mushaf\screens\mushaf_screen.dart:1941:        ..strokeJoin = StrokeJoin.round
+  lib\features\mushaf\screens\mushaf_screen.dart:1942:        ..style = PaintingStyle.stroke
+  lib\features\mushaf\screens\mushaf_screen.dart:1948:    // الرسم الأصلي مع شفافية 20%.
+  lib\features\mushaf\screens\mushaf_screen.dart:1949:    final paint = Paint()
+> lib\features\mushaf\screens\mushaf_screen.dart:1950:      ..color = baseColor.withValues(alpha: 0.20)
+  lib\features\mushaf\screens\mushaf_screen.dart:1951:      ..strokeWidth = isTracking ? 25 : 4
+  lib\features\mushaf\screens\mushaf_screen.dart:1952:      ..strokeCap = StrokeCap.round
+  lib\features\mushaf\screens\mushaf_screen.dart:1953:      ..strokeJoin = StrokeJoin.round
+  lib\features\mushaf\screens\mushaf_screen.dart:1954:      ..style = PaintingStyle.stroke
+  lib\features\students\screens\students_screen.dart:206:                          ),
+  lib\features\students\screens\students_screen.dart:207:                        ),
+> lib\features\students\screens\students_screen.dart:208:                        focusedBorder: OutlineInputBorder(
+  lib\features\students\screens\students_screen.dart:209:                          borderRadius: BorderRadius.circular(14),
+  lib\features\students\screens\students_screen.dart:210:                          borderSide: const BorderSide(
+  lib\features\students\screens\students_screen.dart:211:                            color: AppColors.primary,
+  lib\features\students\screens\students_screen.dart:212:                            width: 1.5,
+  lib\features\students\screens\students_screen.dart:346:                    height: 46,
+  lib\features\students\screens\students_screen.dart:347:                    decoration: BoxDecoration(
+> lib\features\students\screens\students_screen.dart:348:                      color: AppColors.primary.withValues(alpha: 0.08),
+  lib\features\students\screens\students_screen.dart:349:                      borderRadius: BorderRadius.circular(13),
+  lib\features\students\screens\students_screen.dart:350:                    ),
+  lib\features\students\screens\students_screen.dart:351:                    child: const Icon(
+  lib\features\students\screens\students_screen.dart:352:                      Icons.person_rounded,
+  lib\features\students\screens\students_screen.dart:446:              TextFormField(
+  lib\features\students\screens\students_screen.dart:447:                controller: _nameController,
+> lib\features\students\screens\students_screen.dart:448:                autofocus: true,
+  lib\features\students\screens\students_screen.dart:449:                textDirection: TextDirection.rtl,
+  lib\features\students\screens\students_screen.dart:450:                textInputAction: TextInputAction.next,
+  lib\features\students\screens\students_screen.dart:451:                decoration: const InputDecoration(
+  lib\features\students\screens\students_screen.dart:452:                  labelText: 'اسم الطالب',
+  lib\features\student_profile\screens\student_profile_screen.dart:447:                    height: 42,
+  lib\features\student_profile\screens\student_profile_screen.dart:448:                    decoration: BoxDecoration(
+> lib\features\student_profile\screens\student_profile_screen.dart:449:                      color: AppColors.primary.withValues(alpha: 0.08),
+  lib\features\student_profile\screens\student_profile_screen.dart:450:                      borderRadius: BorderRadius.circular(12),
+  lib\features\student_profile\screens\student_profile_screen.dart:451:                    ),
+  lib\features\student_profile\screens\student_profile_screen.dart:452:                    child: const Icon(
+  lib\features\student_profile\screens\student_profile_screen.dart:453:                      Icons.menu_book_rounded,
+
+
