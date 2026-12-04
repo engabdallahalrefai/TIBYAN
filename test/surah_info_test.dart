@@ -181,6 +181,51 @@ void main() {
       expect(inshiqaq.startPage, 589);
     });
 
+    test('page lookup identifies exclusive and shared surah segments', () {
+      expect(
+        SurahInfo.surahsOnPage(514).map((surah) => surah.number),
+        [48],
+      );
+      expect(
+        SurahInfo.surahsOnPage(515).map((surah) => surah.number),
+        [48, 49],
+      );
+      expect(
+        SurahInfo.surahsOnPage(604).map((surah) => surah.number),
+        [112, 113, 114],
+      );
+
+      expect(SurahInfo.isSharedPage(514), isFalse);
+      expect(SurahInfo.isSharedPage(515), isTrue);
+      expect(SurahInfo.isSharedPage(604), isTrue);
+    });
+
+    test('shared-page overlap distribution remains consistent', () {
+      final sharedPages = [
+        for (var page = 1; page <= 604; page++)
+          if (SurahInfo.isSharedPage(page)) page,
+      ];
+
+      expect(sharedPages, hasLength(51));
+      expect(
+        sharedPages.where(
+          (page) => SurahInfo.surahsOnPage(page).length == 2,
+        ),
+        hasLength(44),
+      );
+      expect(
+        sharedPages.where(
+          (page) => SurahInfo.surahsOnPage(page).length == 3,
+        ),
+        hasLength(7),
+      );
+    });
+
+    test('shared-page lookup rejects invalid page numbers', () {
+      expect(() => SurahInfo.surahsOnPage(0), throwsRangeError);
+      expect(() => SurahInfo.surahsOnPage(605), throwsRangeError);
+    });
+
     test('last three surahs share page 604', () {
       for (final surahNumber in [112, 113, 114]) {
         final surah = SurahInfo.all[surahNumber - 1];
