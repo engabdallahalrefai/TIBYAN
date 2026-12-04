@@ -96,6 +96,10 @@ class _MushafScreenState extends State<MushafScreen>
   bool _hasLoadError = false;
 
   Future<void> _saveQueue = Future<void>.value();
+  final Set<int> _failedPageSaves = {};
+  int? _pendingLastVisitedPage;
+  bool _isPreparingToClose = false;
+  bool _allowPop = false;
 
   // سجل التراجع والإعادة مستقل لكل صفحة.
   final Map<int, List<List<_MushafStroke>>> _undoHistory = {};
@@ -1092,6 +1096,26 @@ class _MushafScreenState extends State<MushafScreen>
     });
   }
 
+  Future<void> _runQueuedPageSave({
+    required int pageNumber,
+    PageAttemptStatus status = PageAttemptStatus.inProgress,
+    int? score,
+    RecitationType? recitationType,
+  }) async {
+    try {
+      await _persistPageNow(
+        pageNumber: pageNumber,
+        status: status,
+        score: score,
+        recitationType: recitationType,
+      );
+      _failedPageSaves.remove(pageNumber);
+    } catch (_) {
+      _failedPageSaves.add(pageNumber);
+      rethrow;
+    }
+  }
+
   Future<bool> _persistPage({
     required int pageNumber,
     PageAttemptStatus status = PageAttemptStatus.inProgress,
@@ -1099,22 +1123,18 @@ class _MushafScreenState extends State<MushafScreen>
     RecitationType? recitationType,
   }) async {
     final operation = _saveQueue.then<void>(
-      (_) async {
-        await _persistPageNow(
-          pageNumber: pageNumber,
-          status: status,
-          score: score,
-          recitationType: recitationType,
-        );
-      },
-      onError: (Object error) async {
-        await _persistPageNow(
-          pageNumber: pageNumber,
-          status: status,
-          score: score,
-          recitationType: recitationType,
-        );
-      },
+      (_) => _runQueuedPageSave(
+        pageNumber: pageNumber,
+        status: status,
+        score: score,
+        recitationType: recitationType,
+      ),
+      onError: (Object error) => _runQueuedPageSave(
+        pageNumber: pageNumber,
+        status: status,
+        score: score,
+        recitationType: recitationType,
+      ),
     );
 
     _saveQueue = operation.then<void>((_) {}, onError: (Object error) {});
@@ -1139,38 +1159,113 @@ class _MushafScreenState extends State<MushafScreen>
     }
   }
 
-  Future<void> _persistLastVisitedPage(int pageNumber) async {
+  Future<void> _runQueuedLastVisitedPageSave(int pageNumber) async {
+    await _surahLifecycleService.saveLastVisitedPage(
+      studentId: widget.studentId,
+      surahNumber: widget.surahNumber,
+      pageNumber: pageNumber,
+    );
+
+    if (_pendingLastVisitedPage == pageNumber) {
+      _pendingLastVisitedPage = null;
+    }
+  }
+
+  Future<bool> _persistLastVisitedPage(int pageNumber) async {
     if (_isLoadingPersistedData ||
         _progress == null ||
         _progress!.status == SurahProgressStatus.remaining) {
-      return;
+      return true;
     }
 
+    _pendingLastVisitedPage = pageNumber;
+
     final operation = _saveQueue.then<void>(
-      (_) async {
-        await _surahLifecycleService.saveLastVisitedPage(
-          studentId: widget.studentId,
-          surahNumber: widget.surahNumber,
-          pageNumber: pageNumber,
-        );
-      },
-      onError: (Object error) async {
-        await _surahLifecycleService.saveLastVisitedPage(
-          studentId: widget.studentId,
-          surahNumber: widget.surahNumber,
-          pageNumber: pageNumber,
-        );
-      },
+      (_) => _runQueuedLastVisitedPageSave(pageNumber),
+      onError: (Object error) =>
+          _runQueuedLastVisitedPageSave(pageNumber),
     );
 
     _saveQueue = operation.then<void>((_) {}, onError: (Object error) {});
 
     try {
       await operation;
+      return true;
     } catch (error, stackTrace) {
       debugPrint('Saving last visited page failed: $error');
       debugPrintStack(stackTrace: stackTrace);
+      return false;
     }
+  }
+
+  /// Waits for every queued write and retries any page save that failed.
+  /// Navigation must remain blocked if a write still cannot be confirmed.
+  Future<bool> prepareForNavigation() async {
+    if (_isLoadingPersistedData || _isStartingSurah) {
+      return false;
+    }
+
+    if (activeStroke != null) {
+      _finishDrawing();
+    }
+
+    // The queue tail deliberately remains recoverable after individual errors.
+    await _saveQueue;
+
+    final failedPages = _failedPageSaves.toList()..sort();
+    for (final pageNumber in failedPages) {
+      final saved = await _persistPage(pageNumber: pageNumber);
+      if (!saved) return false;
+    }
+
+    if (_progress != null &&
+        _progress!.status != SurahProgressStatus.remaining) {
+      final savedLastPage = await _persistLastVisitedPage(currentPage);
+      if (!savedLastPage) return false;
+    }
+
+    await _saveQueue;
+
+    return _failedPageSaves.isEmpty && _pendingLastVisitedPage == null;
+  }
+
+  Future<void> _requestClose() async {
+    if (_isPreparingToClose) return;
+
+    setState(() {
+      _isPreparingToClose = true;
+    });
+
+    final canLeave = await prepareForNavigation();
+
+    if (!mounted) return;
+
+    if (!canLeave) {
+      setState(() {
+        _isPreparingToClose = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'لم يتم إغلاق المصحف لأن حفظ بعض البيانات لم يُؤكَّد. '
+            'تحقق من الاتصال ثم حاول الإغلاق مجدداً.',
+          ),
+          duration: Duration(seconds: 5),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _allowPop = true;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    });
   }
 
   @override
@@ -1220,9 +1315,16 @@ class _MushafScreenState extends State<MushafScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
+    return PopScope<Object?>(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          unawaited(_requestClose());
+        }
+      },
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
           titleSpacing: 0,
@@ -1248,12 +1350,32 @@ class _MushafScreenState extends State<MushafScreen>
           actions: [
             IconButton(
               tooltip: 'إغلاق المصحف',
-              onPressed: () => Navigator.pop(context),
+              onPressed: _isPreparingToClose ? null : _requestClose,
               icon: const Icon(Icons.close_rounded),
             ),
           ],
         ),
-        body: SafeArea(child: _buildInteractivePage()),
+          body: SafeArea(
+            child: Stack(
+              children: [
+                Positioned.fill(child: _buildInteractivePage()),
+                if (_isPreparingToClose)
+                  Positioned.fill(
+                    child: AbsorbPointer(
+                      child: ColoredBox(
+                        color: Colors.black12,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
