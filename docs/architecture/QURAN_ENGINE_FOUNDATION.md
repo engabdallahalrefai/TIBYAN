@@ -5,7 +5,13 @@
 **Baseline:** `eedc9dbf34efb1a55ca4c1b91750789474ff09cf`  
 **Edition:** KFGQPC Madani Mushaf, Hafs 'an Asim  
 **Page-data release:** `data-v0.6.0`  
-**Flutter engine package:** `qvp_flutter 0.11.0` (published package; verify platform builds in the compatibility spike)
+**Flutter integration status:** package compatibility must be resolved before adding a dependency.
+
+Important compatibility finding (checked 5 December 2026):
+- The pub.dev listing currently exposes `qvp_flutter 0.7.0`; its tagged pubspec requires Dart `^3.13.2`.
+- TIBYAN's current `pubspec.yaml` requires Dart `^3.11.5`, so the published package version is not currently compatible with the project's declared SDK constraint.
+- The Quran Engine repository's `v0.11.0` Flutter package source declares version `0.11.0` and SDK range `>=3.6.0 <4.0.0`, but this is a source-tag candidate, not the currently listed pub.dev release.
+- Do not claim or pin `0.11.0` as a published pub.dev dependency. First test the source-tag dependency against TIBYAN's actual local Flutter/Dart toolchain and Android/iOS builds. Alternatively, upgrade the project toolchain deliberately and test the published package.
 
 ## 1. Product decision
 
@@ -292,7 +298,7 @@ Performance measurements:
 
 ## 13. Immediate execution order
 
-1. Add `qvp_flutter: 0.11.0` on this feature branch and run platform compatibility checks.
+1. Resolve the Flutter package/SDK compatibility gate: test the repository source tag candidate against TIBYAN's installed SDK, or plan a deliberate SDK upgrade for the pub.dev package. Do not edit dependencies until the toolchain check passes.
 2. Add a pinned Quran data manifest model and downloader.
 3. Implement verified page cache for `NNN.qvp` only.
 4. Build an isolated QVP page reader for page 001, then pages 002, 187, 515 and 604.
