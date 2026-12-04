@@ -1325,36 +1325,36 @@ class _MushafScreenState extends State<MushafScreen>
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          titleSpacing: 0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.surahName,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
+          backgroundColor: AppColors.background,
+          appBar: AppBar(
+            titleSpacing: 0,
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.surahName,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              Text(
-                widget.studentName,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
+                Text(
+                  widget.studentName,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                tooltip: 'إغلاق المصحف',
+                onPressed: _isPreparingToClose ? null : _requestClose,
+                icon: const Icon(Icons.close_rounded),
               ),
             ],
           ),
-          actions: [
-            IconButton(
-              tooltip: 'إغلاق المصحف',
-              onPressed: _isPreparingToClose ? null : _requestClose,
-              icon: const Icon(Icons.close_rounded),
-            ),
-          ],
-        ),
           body: SafeArea(
             child: Stack(
               children: [
