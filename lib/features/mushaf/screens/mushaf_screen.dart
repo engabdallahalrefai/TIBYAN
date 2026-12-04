@@ -89,8 +89,11 @@ class _MushafScreenState extends State<MushafScreen>
   final SurahLifecycleService _surahLifecycleService = SurahLifecycleService();
 
   int _cycleNumber = 1;
+  SurahProgressModel? _progress;
   bool _isLoadingPersistedData = true;
   bool _isEditable = false;
+  bool _isStartingSurah = false;
+  bool _hasLoadError = false;
 
   Future<void> _saveQueue = Future<void>.value();
 
@@ -704,6 +707,15 @@ class _MushafScreenState extends State<MushafScreen>
     );
   }
 
+  bool get _needsExplicitStart {
+    final progress = _progress;
+
+    return !_isLoadingPersistedData &&
+        !_hasLoadError &&
+        (progress == null ||
+            progress.status == SurahProgressStatus.remaining);
+  }
+
   Future<void> _loadPersistedData() async {
     try {
       final progress = await _surahLifecycleService.getProgress(
@@ -711,31 +723,24 @@ class _MushafScreenState extends State<MushafScreen>
         surahNumber: widget.surahNumber,
       );
 
-      if (progress == null) {
+      // No progress row, or a returned-to-remaining surah: show a clean,
+      // read-only preview. Starting a new cycle is an explicit user action.
+      if (progress == null ||
+          progress.status == SurahProgressStatus.remaining) {
         if (!mounted) return;
 
         setState(() {
-          _isLoadingPersistedData = false;
+          _progress = progress;
+          _cycleNumber = progress?.cycleNumber ?? 1;
+          pageStrokes.clear();
+          pageStatuses.clear();
+          pageRecitationTypes.clear();
           _isEditable = false;
-        });
-
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'لم يتم العثور على سجل تقدم لهذه السورة. '
-                'أعد فتح السورة من قائمة الطالب.',
-              ),
-            ),
-          );
+          _isLoadingPersistedData = false;
         });
 
         return;
       }
-
-      _cycleNumber = progress.cycleNumber;
 
       final restoredStrokes = <int, List<_MushafStroke>>{};
       final restoredStatuses = <int, _PageStatus>{};
@@ -746,7 +751,7 @@ class _MushafScreenState extends State<MushafScreen>
           studentId: widget.studentId,
           surahNumber: widget.surahNumber,
           pageNumber: page,
-          cycleNumber: _cycleNumber,
+          cycleNumber: progress.cycleNumber,
         );
 
         if (attempt == null) continue;
@@ -780,6 +785,7 @@ class _MushafScreenState extends State<MushafScreen>
       if (!mounted) return;
 
       setState(() {
+        _progress = progress;
         pageStrokes
           ..clear()
           ..addAll(restoredStrokes);
@@ -814,6 +820,7 @@ class _MushafScreenState extends State<MushafScreen>
       if (!mounted) return;
 
       setState(() {
+        _hasLoadError = true;
         _isLoadingPersistedData = false;
         _isEditable = false;
       });
@@ -828,6 +835,92 @@ class _MushafScreenState extends State<MushafScreen>
           ),
         );
       });
+    }
+  }
+
+  Future<void> _startSurah() async {
+    if (!_needsExplicitStart || _isStartingSurah) return;
+
+    final isNewCycle =
+        _progress?.status == SurahProgressStatus.remaining;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(isNewCycle ? 'بدء دورة تسميع جديدة' : 'بدء تسميع السورة'),
+          content: Text(
+            isNewCycle
+                ? 'ستبدأ دورة تسميع جديدة من الصفحة الأولى. ستبقى محاولات الدورة السابقة محفوظة في السجل.'
+                : 'ستبدأ الآن دورة تسميع جديدة لهذه السورة، وستُحفظ العلامات والمحاولات التي يضيفها الأستاذ.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('ليس الآن'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('بدء التسميع'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _isStartingSurah = true;
+    });
+
+    try {
+      final startedProgress = await _surahLifecycleService.startSurah(
+        studentId: widget.studentId,
+        surahNumber: widget.surahNumber,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _progress = startedProgress;
+        _cycleNumber = startedProgress.cycleNumber;
+        _isEditable =
+            startedProgress.status == SurahProgressStatus.inProgress;
+        _isStartingSurah = false;
+        _toolsOpen = false;
+        currentPage = widget.startPage;
+        activeStroke = null;
+        pageStrokes.clear();
+        pageStatuses.clear();
+        pageRecitationTypes.clear();
+        _undoHistory.clear();
+        _redoHistory.clear();
+      });
+
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(0);
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('بدأ تسميع ${widget.surahName}.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isStartingSurah = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تعذر بدء تسميع السورة: $error'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -982,6 +1075,8 @@ class _MushafScreenState extends State<MushafScreen>
     if (!mounted) return;
 
     setState(() {
+      _progress = progress;
+
       if (status == PageAttemptStatus.accepted) {
         pageStatuses[pageNumber] = _PageStatus.accepted;
 
@@ -1045,7 +1140,11 @@ class _MushafScreenState extends State<MushafScreen>
   }
 
   Future<void> _persistLastVisitedPage(int pageNumber) async {
-    if (_isLoadingPersistedData) return;
+    if (_isLoadingPersistedData ||
+        _progress == null ||
+        _progress!.status == SurahProgressStatus.remaining) {
+      return;
+    }
 
     final operation = _saveQueue.then<void>(
       (_) async {
@@ -1168,20 +1267,68 @@ class _MushafScreenState extends State<MushafScreen>
           fit: StackFit.expand,
           children: [
             _toolsOpen ? _buildDrawingPage() : _buildPageSwiper(),
-            Positioned(
-              left: 8,
-              right: 8,
-              bottom: 8,
-              child: _buildPageReviewBar(),
-            ),
-            Positioned(
-              right: _fabRight,
-              bottom: _fabBottom,
-              child: _buildFloatingTools(),
-            ),
+            if (_needsExplicitStart)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 12,
+                child: _buildStartSurahBar(),
+              )
+            else
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 8,
+                child: _buildPageReviewBar(),
+              ),
+            if (_isEditable)
+              Positioned(
+                right: _fabRight,
+                bottom: _fabBottom,
+                child: _buildFloatingTools(),
+              ),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildStartSurahBar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFEFA).withValues(alpha: 0.98),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFD8D1C0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'وضع المعاينة · لم يبدأ التسميع بعد',
+              maxLines: 2,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            onPressed: _isStartingSurah ? null : _startSurah,
+            icon: const Icon(Icons.play_arrow_rounded, size: 18),
+            label: Text(_isStartingSurah ? 'جارٍ البدء' : 'بدء التسميع'),
+          ),
+        ],
+      ),
     );
   }
 
