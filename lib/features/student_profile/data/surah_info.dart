@@ -845,6 +845,28 @@ class SurahInfo {
     ),
   ];
 
+  /// يعيد جميع السور التي يقع لها مقطع على صفحة محددة.
+  ///
+  /// يفيد ذلك في اكتشاف الصفحات المشتركة دون افتراض أن الصفحة تتبع
+  /// سورة واحدة فقط. ترتيب النتائج مطابق لترتيب السور في المصحف.
+  static List<SurahInfo> surahsOnPage(int pageNumber) {
+    if (pageNumber < 1 || pageNumber > 604) {
+      throw RangeError.range(pageNumber, 1, 604, 'pageNumber');
+    }
+
+    return all
+        .where(
+          (surah) =>
+              pageNumber >= surah.startPage && pageNumber <= surah.endPage,
+        )
+        .toList(growable: false);
+  }
+
+  /// تكون الصفحة مشتركة عندما تحتوي مقاطع من أكثر من سورة.
+  static bool isSharedPage(int pageNumber) {
+    return surahsOnPage(pageNumber).length > 1;
+  }
+
   static SurahInfo byNumber(int number) {
     if (number < 1 || number > all.length) {
       throw RangeError.range(number, 1, all.length, 'number');
