@@ -17,10 +17,7 @@ class ImageCoordinateMapper {
 
   ImageCoordinateMapper({
     required this.canvasSize,
-    ui.Size imageSize = const ui.Size(
-      SurahRegion.sourceImageWidth.toDouble(),
-      SurahRegion.sourceImageHeight.toDouble(),
-    ),
+    ui.Size imageSize = const ui.Size(1920, 3106),
   }) : imageSize = imageSize,
        imageRect = _calculateImageRect(canvasSize, imageSize),
        pixelsPerCanvasUnit = _calculateScale(canvasSize, imageSize) {
