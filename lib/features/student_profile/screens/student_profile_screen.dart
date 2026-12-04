@@ -105,16 +105,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     SurahProgressModel? progress,
   }) async {
     try {
-      final lifecycleService = SurahLifecycleService();
-
-      final startedProgress = await lifecycleService.startSurah(
-        studentId: widget.studentId,
-        surahNumber: surah.number,
-      );
-
+      // Opening the Mushaf is a read-only preview until the teacher starts recitation.
       if (!context.mounted) return;
 
-      final savedPage = startedProgress.lastPage ?? progress?.lastPage;
+      final savedPage = progress?.lastPage;
 
       final initialPage =
           savedPage != null &&
