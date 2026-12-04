@@ -126,20 +126,21 @@ class SurahLifecycleService {
     await db.transaction((transaction) async {
       final existing = await _findProgress(transaction, studentId, surahNumber);
 
-      if (existing?.status == SurahProgressStatus.remaining) {
+      if (existing == null ||
+          existing.status == SurahProgressStatus.remaining) {
         throw StateError('Start the surah before saving its visited page.');
       }
 
       final next = SurahProgressModel(
         studentId: studentId,
         surahNumber: surahNumber,
-        cycleNumber: existing?.cycleNumber ?? 1,
-        status: existing?.status ?? SurahProgressStatus.inProgress,
-        progressPercent: existing?.progressPercent ?? 0,
+        cycleNumber: existing.cycleNumber,
+        status: existing.status,
+        progressPercent: existing.progressPercent,
         lastPage: pageNumber,
-        startedAt: existing?.startedAt ?? now,
-        readyAt: existing?.readyAt,
-        completedAt: existing?.completedAt,
+        startedAt: existing.startedAt ?? now,
+        readyAt: existing.readyAt,
+        completedAt: existing.completedAt,
         updatedAt: now,
       );
 
