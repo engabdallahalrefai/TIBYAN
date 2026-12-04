@@ -37,6 +37,20 @@ class _MushafStroke {
   });
 }
 
+class _PendingPageSave {
+  final int pageNumber;
+  final PageAttemptStatus status;
+  final int? score;
+  final RecitationType? recitationType;
+
+  const _PendingPageSave({
+    required this.pageNumber,
+    required this.status,
+    this.score,
+    this.recitationType,
+  });
+}
+
 class MushafScreen extends StatefulWidget {
   final String studentId;
   final String studentName;
@@ -96,7 +110,7 @@ class _MushafScreenState extends State<MushafScreen>
   bool _hasLoadError = false;
 
   Future<void> _saveQueue = Future<void>.value();
-  final Set<int> _failedPageSaves = {};
+  final Map<int, _PendingPageSave> _failedPageSaves = {};
   int? _pendingLastVisitedPage;
   bool _isPreparingToClose = false;
   bool _allowPop = false;
@@ -1111,7 +1125,12 @@ class _MushafScreenState extends State<MushafScreen>
       );
       _failedPageSaves.remove(pageNumber);
     } catch (_) {
-      _failedPageSaves.add(pageNumber);
+      _failedPageSaves[pageNumber] = _PendingPageSave(
+        pageNumber: pageNumber,
+        status: status,
+        score: score,
+        recitationType: recitationType,
+      );
       rethrow;
     }
   }
@@ -1212,9 +1231,16 @@ class _MushafScreenState extends State<MushafScreen>
     // The queue tail deliberately remains recoverable after individual errors.
     await _saveQueue;
 
-    final failedPages = _failedPageSaves.toList()..sort();
-    for (final pageNumber in failedPages) {
-      final saved = await _persistPage(pageNumber: pageNumber);
+    final failedPages = _failedPageSaves.values.toList()
+      ..sort((a, b) => a.pageNumber.compareTo(b.pageNumber));
+
+    for (final pendingSave in failedPages) {
+      final saved = await _persistPage(
+        pageNumber: pendingSave.pageNumber,
+        status: pendingSave.status,
+        score: pendingSave.score,
+        recitationType: pendingSave.recitationType,
+      );
       if (!saved) return false;
     }
 
