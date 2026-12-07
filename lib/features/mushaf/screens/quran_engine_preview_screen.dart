@@ -34,7 +34,7 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
   @override
   void initState() {
     super.initState();
-    _currentPage = widget.initialPage.clamp(1, 604);
+    _currentPage = widget.initialPage.clamp(1, 604).toInt();
     _pageNumberController.text = '$_currentPage';
     unawaited(_initialize());
   }
