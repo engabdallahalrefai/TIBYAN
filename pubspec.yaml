@@ -45,6 +45,9 @@ dependencies:
 
   # Vector Mushaf rendering engine; page data is downloaded on demand.
   qvp_flutter: 0.11.0
+  crypto: ^3.0.8
+  path_provider: ^2.1.6
+  http: ^1.6.0
 
 dev_dependencies:
   flutter_test:
