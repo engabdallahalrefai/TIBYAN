@@ -70,7 +70,7 @@ class ImageCoordinateMapper {
     }
 
     final fitted = applyBoxFit(
-      ui.BoxFit.contain,
+      BoxFit.contain,
       imageSize,
       canvasSize,
     );
