@@ -43,6 +43,9 @@ dependencies:
   sqflite: ^2.4.2+1
   path: ^1.9.1
 
+  # Vector Mushaf rendering engine; page data is downloaded on demand.
+  qvp_flutter: 0.11.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
