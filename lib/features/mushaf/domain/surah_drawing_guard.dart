@@ -17,8 +17,8 @@ class ImageCoordinateMapper {
 
   ImageCoordinateMapper({
     required this.canvasSize,
-    ui.Size imageSize = const ui.Size(1920, 3106),
-  }) : imageSize = imageSize,
+    this.imageSize = const ui.Size(1920, 3106),
+  }) :
        imageRect = _calculateImageRect(canvasSize, imageSize),
        pixelsPerCanvasUnit = _calculateScale(canvasSize, imageSize) {
     if (canvasSize.width <= 0 ||
@@ -47,12 +47,12 @@ class ImageCoordinateMapper {
     }
 
     final fitted = applyBoxFit(
-      ui.BoxFit.contain,
+      BoxFit.contain,
       imageSize,
       canvasSize,
     );
 
-    return ui.Alignment.center.inscribe(
+    return Alignment.center.inscribe(
       fitted.destination,
       ui.Offset.zero & canvasSize,
     );
