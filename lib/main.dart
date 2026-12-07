@@ -2,6 +2,7 @@
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/mushaf/screens/quran_engine_preview_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +18,9 @@ class TibyanApp extends StatelessWidget {
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const LoginScreen(),
+      home: kDebugMode && const bool.fromEnvironment('TIBYAN_QVP_PREVIEW')
+          ? const QuranEnginePreviewScreen()
+          : const LoginScreen(),
     );
   }
 }
