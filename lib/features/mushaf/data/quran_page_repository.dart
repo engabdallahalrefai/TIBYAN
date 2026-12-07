@@ -25,6 +25,8 @@ class QuranPageRepository {
   static const String dataVersion = 'v0.6.0';
   static const String _manifestUrl =
       'https://cdn.quran.ws/qvp/v0.6.0/manifest.json';
+  static const String _expectedBaseUrl =
+      'https://cdn.quran.ws/qvp/v0.6.0/';
   static const Duration _requestTimeout = Duration(seconds: 30);
 
   final http.Client _client;
@@ -143,48 +145,48 @@ class QuranPageRepository {
     final directory = await _dataDirectory();
     final cacheFile = File(path.join(directory.path, 'manifest.json'));
 
-    try {
-      final response = await _client
-          .get(Uri.parse(_manifestUrl))
-          .timeout(_requestTimeout);
-      if (response.statusCode != HttpStatus.ok) {
-        throw HttpException(
-          'Quran manifest request failed (HTTP ${response.statusCode}).',
-          uri: Uri.parse(_manifestUrl),
-        );
-      }
-
-      final manifest = QuranPageManifest.decode(response.body);
-      if (manifest.version != dataVersion) {
-        throw FormatException(
-          'Unexpected Quran data version: ${manifest.version}.',
-        );
-      }
-
-      await directory.create(recursive: true);
-      await cacheFile.writeAsString(response.body, flush: true);
-      return manifest;
-    } catch (networkError) {
-      if (!await cacheFile.exists()) {
-        rethrow;
-      }
-
+    // This release is pinned and immutable. Prefer the local manifest so a
+    // cached page never waits for a network timeout when the device is offline.
+    if (await cacheFile.exists()) {
       try {
         final cached = QuranPageManifest.decode(
           await cacheFile.readAsString(),
         );
-        if (cached.version != dataVersion) {
-          throw FormatException(
-            'Cached manifest does not match $dataVersion.',
-          );
-        }
+        _validateManifest(cached);
         return cached;
-      } catch (cacheError) {
-        throw StateError(
-          'Quran manifest is unavailable online and the cached copy is invalid. '
-          'Network error: $networkError. Cache error: $cacheError',
-        );
+      } catch (_) {
+        await cacheFile.delete();
       }
+    }
+
+    final response = await _client
+        .get(Uri.parse(_manifestUrl))
+        .timeout(_requestTimeout);
+    if (response.statusCode != HttpStatus.ok) {
+      throw HttpException(
+        'Quran manifest request failed (HTTP ${response.statusCode}).',
+        uri: Uri.parse(_manifestUrl),
+      );
+    }
+
+    final manifest = QuranPageManifest.decode(response.body);
+    _validateManifest(manifest);
+
+    await directory.create(recursive: true);
+    await cacheFile.writeAsString(response.body, flush: true);
+    return manifest;
+  }
+
+  void _validateManifest(QuranPageManifest manifest) {
+    if (manifest.version != dataVersion) {
+      throw FormatException(
+        'Expected Quran data $dataVersion, received ${manifest.version}.',
+      );
+    }
+    if (manifest.base.toString() != _expectedBaseUrl) {
+      throw FormatException(
+        'Unexpected Quran CDN base URL: ${manifest.base}.',
+      );
     }
   }
 
