@@ -5,14 +5,14 @@
 **Baseline:** `eedc9dbf34efb1a55ca4c1b91750789474ff09cf`  
 **Edition:** KFGQPC Madani Mushaf, Hafs 'an Asim  
 **Page-data release:** `data-v0.6.0`  
-**Flutter package:** `qvp_flutter 0.11.0` (published on pub.dev; exact version pin planned for the compatibility spike).
+**Flutter package:** `qvp_flutter 0.11.0` (pinned in TIBYAN `pubspec.yaml`).
 
 Compatibility finding (checked 7 December 2026):
 - pub.dev currently lists `qvp_flutter 0.11.0` as the latest stable release; its minimum Dart SDK is 3.6.
 - The matching Quran Engine tag `v0.11.0` declares Dart `>=3.6.0 <4.0.0` and Flutter `>=3.22.0`.
 - TIBYAN declares Dart `^3.11.5`, and its committed lockfile records a Flutter package constraint of `>=3.41.0`. The declared SDK constraints are compatible.
 - The earlier warning about pub.dev `0.7.0` requiring Dart 3.13 was based on stale package metadata and is superseded by the published `0.11.0` release.
-- The local installed Flutter version must still be captured with `flutter --version`; dependency resolution and Android build must pass locally before the renderer spike is considered verified.
+- The user has run `flutter analyze` successfully and all 19 then-existing tests passed after resolving `qvp_flutter`. This confirms that the engine package is present in the local toolchain; an on-device QVP native-load/render test remains outstanding.
 - The `v0.11.0` changelog states that iOS/macOS obtain the XCFramework at build time and verify its checksum; Android support is included in the package.
 
 ## 1. Product decision
@@ -298,17 +298,34 @@ Performance measurements:
 - No direct network logic inside `MushafScreen`.
 - No destructive replacement of existing PNG rendering or annotation storage before parity gates pass.
 
-## 13. Immediate execution order
+## 13. Implementation status — first QVP preview
 
-1. Resolve the Flutter package/SDK compatibility gate: test the repository source tag candidate against TIBYAN's installed SDK, or plan a deliberate SDK upgrade for the pub.dev package. Do not edit dependencies until the toolchain check passes.
-2. Add a pinned Quran data manifest model and downloader.
-3. Implement verified page cache for `NNN.qvp` only.
-4. Build an isolated QVP page reader for page 001, then pages 002, 187, 515 and 604.
-5. Add optional sidecar loading and prove it is fetched only when a feature asks for it.
-6. Add session-aware current-page loading and one-page prefetch.
-7. Integrate the focus renderer using word and decoration semantics.
-8. Integrate drawing through a measured coordinate adapter.
-9. Only after acceptance gates pass, propose production migration and PNG retirement.
+The following code has been added to `feature/quran-engine-foundation`:
+
+- `qvp_flutter: 0.11.0` is pinned in `pubspec.yaml`.
+- Direct dependencies for `http`, `path_provider` and `crypto` support network transfer, app-support file storage and SHA-256 verification.
+- `QuranPageManifest` parses the pinned release manifest and validates asset names, sizes, digests and the trusted CDN host.
+- `QuranPageRepository` downloads only the requested `NNN.qvp` file, validates size and SHA-256, writes through a temporary file and atomically renames it into a cache keyed by edition and release.
+- The manifest itself is cached. It is read from disk first so verified page-cache hits work offline without waiting for a network timeout.
+- Concurrent requests for the same page share one in-flight future.
+- `QuranEnginePreviewScreen` is an isolated developer screen. It starts at page 001, allows direct navigation to any page (including 604), and prefetches only the next page.
+- The normal login-first application remains the default. The preview is enabled only by `--dart-define=TIBYAN_QVP_PREVIEW=true` in a debug run.
+- Android's main manifest now has the INTERNET permission so page downloads can work in release builds too.
+- Unit tests cover manifest validation, one-time download/cache behaviour, offline reopening and rejection of an incorrect digest.
+
+**Not yet verified:** the new page repository tests and the native QVP renderer/download flow have not been run by the user yet. The previous 19 passing tests predate the new repository tests.
+
+### Next local validation
+
+1. Run `flutter pub get` to resolve the newly added direct dependencies and refresh `pubspec.lock`.
+2. Run `dart format lib/features/mushaf/data/quran_page_manifest.dart lib/features/mushaf/data/quran_page_repository.dart lib/features/mushaf/screens/quran_engine_preview_screen.dart test/quran_page_manifest_test.dart test/quran_page_repository_test.dart`.
+3. Run `flutter analyze` and `flutter test`.
+4. Launch the preview with `flutter run --dart-define=TIBYAN_QVP_PREVIEW=true`.
+5. Confirm page 001 renders and the status bar shows the data release and downloaded byte count.
+6. Navigate directly to page 604, then close and reopen the app offline to confirm that cached pages render without a network request.
+7. Only after these pass, add pages 002, 187 and 515 to the visual comparison, then begin Surah Focus implementation.
+
+Do not add word sidecars, letter layers, atlas or ornaments to the initial page request. Do not wire the preview into the production Mushaf reader yet.
 
 ---
 
