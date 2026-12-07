@@ -5,13 +5,15 @@
 **Baseline:** `eedc9dbf34efb1a55ca4c1b91750789474ff09cf`  
 **Edition:** KFGQPC Madani Mushaf, Hafs 'an Asim  
 **Page-data release:** `data-v0.6.0`  
-**Flutter integration status:** package compatibility must be resolved before adding a dependency.
+**Flutter package:** `qvp_flutter 0.11.0` (published on pub.dev; exact version pin planned for the compatibility spike).
 
-Important compatibility finding (checked 5 December 2026):
-- The pub.dev listing currently exposes `qvp_flutter 0.7.0`; its tagged pubspec requires Dart `^3.13.2`.
-- TIBYAN's current `pubspec.yaml` requires Dart `^3.11.5`, so the published package version is not currently compatible with the project's declared SDK constraint.
-- The Quran Engine repository's `v0.11.0` Flutter package source declares version `0.11.0` and SDK range `>=3.6.0 <4.0.0`, but this is a source-tag candidate, not the currently listed pub.dev release.
-- Do not claim or pin `0.11.0` as a published pub.dev dependency. First test the source-tag dependency against TIBYAN's actual local Flutter/Dart toolchain and Android/iOS builds. Alternatively, upgrade the project toolchain deliberately and test the published package.
+Compatibility finding (checked 7 December 2026):
+- pub.dev currently lists `qvp_flutter 0.11.0` as the latest stable release; its minimum Dart SDK is 3.6.
+- The matching Quran Engine tag `v0.11.0` declares Dart `>=3.6.0 <4.0.0` and Flutter `>=3.22.0`.
+- TIBYAN declares Dart `^3.11.5`, and its committed lockfile records a Flutter package constraint of `>=3.41.0`. The declared SDK constraints are compatible.
+- The earlier warning about pub.dev `0.7.0` requiring Dart 3.13 was based on stale package metadata and is superseded by the published `0.11.0` release.
+- The local installed Flutter version must still be captured with `flutter --version`; dependency resolution and Android build must pass locally before the renderer spike is considered verified.
+- The `v0.11.0` changelog states that iOS/macOS obtain the XCFramework at build time and verify its checksum; Android support is included in the package.
 
 ## 1. Product decision
 
