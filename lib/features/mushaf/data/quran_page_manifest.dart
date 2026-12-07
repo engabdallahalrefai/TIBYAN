@@ -37,7 +37,7 @@ class QuranPageAsset {
   static bool _isSafeRelativeName(String value) {
     if (value.isEmpty ||
         value.startsWith('/') ||
-        value.contains(r'\') ||
+        value.codeUnits.contains(92) ||
         value.split('/').contains('..')) {
       return false;
     }
