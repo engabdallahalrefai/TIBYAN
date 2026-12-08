@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:qvp_flutter/qvp_flutter.dart';
 
@@ -190,7 +188,9 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
 
     try {
       if (page.currentLayout == null) {
-        _scheduleGeometryRefresh();
+        setState(() {
+          _geometryError = 'تخطيط QVP غير جاهز بعد.';
+        });
         return;
       }
 
@@ -259,8 +259,12 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
     final targetStep = requestedStep.clamp(0, maximumStep).toInt();
 
     if (targetStep == viewState.zoom.step) {
-      if (targetStep == maximumStep && maximumStep == 0) {
-        _showMessage('لا توجد مستويات Reflow إضافية لهذه الصفحة.');
+      if (requestedStep > viewState.zoom.step) {
+        _showMessage(
+          maximumStep == 0
+              ? 'لا توجد مستويات Reflow إضافية لهذه الصفحة.'
+              : 'وصلت إلى آخر مستوى Reflow متاح.',
+        );
       }
       return;
     }
@@ -631,7 +635,7 @@ class _QvpGeometryPainter extends CustomPainter {
     canvas.translate(controller.offsetX, controller.offsetY);
     canvas.scale(controller.scale);
 
-    final labelStride = math.max(1, areas.length ~/ 36);
+    final labelStride = areas.length < 36 ? 1 : areas.length ~/ 36;
     for (var i = 0; i < areas.length; i++) {
       final area = areas[i];
       final hitRect = Rect.fromLTRB(area.x0, area.y0, area.x1, area.y1);
