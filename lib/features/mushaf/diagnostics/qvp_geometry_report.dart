@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:qvp_flutter/qvp_flutter.dart';
 
 /// Validates the relationship between QVP layout hit areas and semantic word records.
