@@ -29,7 +29,8 @@ The QVP geometry diagnostic is implemented in the developer-only preview flow. I
 
 2. **lib/features/mushaf/diagnostics/qvp_geometry_report.dart**
    - Adds an ephemeral, non-persisted report validating hit-area indexes and rectangles.
-   - Checks invalid/out-of-range word indexes, index/list-position mismatches, non-finite or zero-sized rectangles, ink bounds outside hit bounds, and duplicate word indexes.
+   - Checks invalid/out-of-range word indexes, index/list-position mismatches, non-finite or zero-sized hit rectangles, invalid ink rectangles, and duplicate word indexes.
+   - Treats ink bounds outside hit bounds as a warning, not a mapping error: QVP defines hit rectangles from the line band and word-gap partition, while ink rectangles come from glyph bounds.
    - Produces validated mappings from QVP word indexes to Quran word keys.
    - Does not expose any QVP structure to a persistence model.
 
@@ -60,8 +61,9 @@ The painter works from layout viewport coordinates and applies the controller ca
 For each hit area:
 - area.word must be within page.words;
 - page.words[area.word].index must equal area.word;
-- hit and ink bounds must be finite and have positive dimensions;
-- the ink bounds must lie within the hit bounds (with a small floating-point tolerance);
+- hit bounds must be finite and have positive dimensions;
+- ink bounds are checked independently and are drawn only when finite and positive;
+- ink bounds may extend beyond hit bounds because QVP derives them independently from the line band and the glyph bounding box; this is counted as a warning, not a rejected word mapping;
 - the index must not be repeated.
 
 On a tap, the screen also compares QvpWordInfo.wordKey with QvpHit.wordKey.
@@ -69,7 +71,7 @@ On a tap, the screen also compares QvpWordInfo.wordKey with QvpHit.wordKey.
 The on-screen status line reports:
 - total hit areas;
 - validated mappings;
-- geometry/index errors;
+- structural geometry/index errors and visual-geometry warnings separately;
 - active QVP zoom step;
 - last tapped Quran key and whether the callback identities match;
 - the current long-press selection keys.
@@ -123,7 +125,7 @@ Use the following pages, plus one ordinary mid-Surah page without a Surah banner
 For each page:
 
 1. Confirm that the diagnostic reports a non-zero number of areas.
-2. Confirm that invalid indexes, index mismatches, invalid rectangles, ink-outside-hit errors, and duplicates are all zero.
+2. Confirm that invalid indexes, index mismatches, invalid hit rectangles, and duplicates are zero. Review invalid-ink and ink-outside-hit counters as visual warnings; they must not suppress an otherwise valid word/hit-area mapping.
 3. Enable word-index labels and verify that rectangles surround the intended words.
 4. Tap several words in different lines and verify the displayed Quran key.
 5. Long-press and drag across several words; verify the selection count and Quran keys.
@@ -136,7 +138,7 @@ For each page:
 ### Expected result
 
 - The QVP hit-area count and validated mapping count should be equal.
-- All geometry/index error counters should remain zero.
+- All structural geometry/index error counters should remain zero. Visual ink-bound warnings may be non-zero and are reported separately.
 - The tap callback key should agree with the corresponding QvpHit.wordKey.
 - The overlay should be visually coincident with the same Quran word after camera movement and after every completed reflow.
 - The long-press selection should continue to be handled by QVP, without gesture interception by the diagnostic layer.
