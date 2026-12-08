@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:qvp_flutter/qvp_flutter.dart';
 
 import '../data/quran_page_repository.dart';
+import '../diagnostics/qvp_geometry_report.dart';
 
 /// Isolated renderer spike. It does not replace the production Mushaf reader.
 class QuranEnginePreviewScreen extends StatefulWidget {
@@ -17,10 +19,19 @@ class QuranEnginePreviewScreen extends StatefulWidget {
 }
 
 class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
+  static const QvpViewLayout _pageLayout = QvpViewLayout(
+    padTop: 18,
+    padBottom: 18,
+    padSide: 12,
+    lineSpacing: 1,
+    fillHeight: false,
+  );
+
   final QuranPageRepository _repository = QuranPageRepository();
   final QvpViewController _viewController = QvpViewController();
-  final TextEditingController _pageNumberController =
-      TextEditingController();
+  final GlobalKey<QvpPageViewState> _pageViewKey =
+      GlobalKey<QvpPageViewState>();
+  final TextEditingController _pageNumberController = TextEditingController();
 
   QvpEngine? _engine;
   QvpPage? _page;
@@ -28,8 +39,22 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
   int _currentPage = 1;
   int _lastLoadedBytes = 0;
   int _loadRequest = 0;
+  int _geometryRefreshGeneration = 0;
   bool _isLoading = true;
   String? _error;
+
+  List<QvpHitArea> _hitAreas = const [];
+  QvpGeometryReport? _geometryReport;
+  Size _lastObservedViewportSize = Size.zero;
+  String? _lastTappedWordKey;
+  bool? _lastTapIdentityMatches;
+  List<String> _lastSelectedWordKeys = const [];
+  String? _geometryError;
+
+  bool _showGeometryOverlay = true;
+  bool _showHitBounds = true;
+  bool _showInkBounds = true;
+  bool _showWordIndexes = false;
 
   @override
   void initState() {
@@ -59,6 +84,13 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
     setState(() {
       _isLoading = true;
       _error = null;
+      _geometryError = null;
+      _geometryReport = null;
+      _hitAreas = const [];
+      _lastObservedViewportSize = Size.zero;
+      _lastTappedWordKey = null;
+      _lastTapIdentityMatches = null;
+      _lastSelectedWordKeys = const [];
     });
 
     try {
@@ -80,11 +112,15 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
         _pageNumberController.text = '$pageNumber';
       });
 
+      // The GlobalKey keeps the QVP view state stable while it attaches the new page.
+      // The old handle is disposed after the frame in which the view switches pages.
       if (previousPage != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           previousPage.dispose();
         });
       }
+
+      _scheduleGeometryRefresh();
 
       // Prepare exactly one adjacent page. No other pages are downloaded.
       if (pageNumber < 604) {
@@ -124,9 +160,135 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
     unawaited(_loadPage(_currentPage + delta));
   }
 
+  void _observeViewportSize(Size size) {
+    if (size == _lastObservedViewportSize) return;
+    _lastObservedViewportSize = size;
+    _scheduleGeometryRefresh();
+  }
+
+  /// Coalesces geometry refreshes and waits until QvpPageView has completed its layout.
+  void _scheduleGeometryRefresh() {
+    final generation = ++_geometryRefreshGeneration;
+    final request = _loadRequest;
+    final expectedPage = _page;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          generation != _geometryRefreshGeneration ||
+          request != _loadRequest ||
+          expectedPage == null ||
+          !identical(_page, expectedPage) ||
+          expectedPage.isDisposed) {
+        return;
+      }
+      _refreshGeometry(expectedPage);
+    });
+  }
+
+  void _refreshGeometry(QvpPage page) {
+    if (!mounted || page.isDisposed) return;
+
+    try {
+      if (page.currentLayout == null) {
+        _scheduleGeometryRefresh();
+        return;
+      }
+
+      final areas = page.hitAreasView();
+      final report = QvpGeometryReport.inspect(
+        words: page.words,
+        areas: areas,
+      );
+
+      setState(() {
+        _geometryReport = report;
+        // Invalid mappings are kept in the report but excluded from the overlay.
+        _hitAreas = report.resolvedAreas
+            .map((resolved) => resolved.area)
+            .toList(growable: false);
+        _geometryError = null;
+      });
+    } catch (error) {
+      setState(() {
+        _geometryError = error.toString();
+        _geometryReport = null;
+        _hitAreas = const [];
+      });
+    }
+  }
+
+  void _handleWordTap(QvpWordInfo word, QvpHit hit) {
+    if (!mounted) return;
+    setState(() {
+      _lastTappedWordKey = word.wordKey;
+      _lastTapIdentityMatches =
+          hit.word == word.index && hit.wordKey == word.wordKey;
+    });
+  }
+
+  void _handleSelectionChanged(List<int> indexes) {
+    final page = _page;
+    if (page == null || page.isDisposed) return;
+
+    final keys = <String>[];
+    for (final index in indexes) {
+      if (index < 0 || index >= page.words.length) continue;
+      keys.add(page.words[index].wordKey);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _lastSelectedWordKeys = List.unmodifiable(keys);
+    });
+  }
+
+  void _moveToZoomStep(int requestedStep) {
+    final page = _page;
+    final viewState = _pageViewKey.currentState;
+    final viewport = _viewController.viewport;
+
+    if (page == null ||
+        page.isDisposed ||
+        viewState == null ||
+        viewport.isEmpty) {
+      return;
+    }
+
+    final spec = _pageLayout.toSpec(viewport.width, viewport.height);
+    final maximumStep = page.zoomSteps(spec).length;
+    final targetStep = requestedStep.clamp(0, maximumStep).toInt();
+
+    if (targetStep == viewState.zoom.step) {
+      if (targetStep == maximumStep && maximumStep == 0) {
+        _showMessage('لا توجد مستويات Reflow إضافية لهذه الصفحة.');
+      }
+      return;
+    }
+
+    viewState.zoomToStep(targetStep);
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _resetPrintedLayout() => _moveToZoomStep(0);
+
+  void _increaseReflow() {
+    final currentStep = _pageViewKey.currentState?.zoom.step ?? 0;
+    _moveToZoomStep(currentStep + 1);
+  }
+
   @override
   void dispose() {
     _loadRequest++;
+    _geometryRefreshGeneration++;
     _page?.dispose();
     _engine?.dispose();
     _viewController.dispose();
@@ -138,6 +300,7 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
   @override
   Widget build(BuildContext context) {
     final page = _page;
+    final zoomStep = _pageViewKey.currentState?.zoom.step ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -201,6 +364,8 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
               ),
             ),
           ),
+          _buildGeometryToolbar(),
+          _buildGeometryStatus(zoomStep),
           Expanded(
             child: Stack(
               children: [
@@ -209,20 +374,46 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
                     child: Container(
                       color: const Color(0xFFF7F6F0),
                       padding: const EdgeInsets.all(8),
-                      child: QvpPageView(
-                        key: ValueKey(_currentPage),
-                        page: page,
-                        controller: _viewController,
-                        layout: const QvpViewLayout(
-                          padTop: 18,
-                          padBottom: 18,
-                          padSide: 12,
-                          lineSpacing: 1,
-                          fillHeight: false,
-                        ),
-                        paper: const Color(0xFFFFFEFA),
-                        defaultInk: '#29251f',
-                        onSwipe: _handleSwipe,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          _observeViewportSize(constraints.biggest);
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              QvpPageView(
+                                key: _pageViewKey,
+                                page: page,
+                                controller: _viewController,
+                                layout: _pageLayout,
+                                paper: const Color(0xFFFFFEFA),
+                                defaultInk: '#29251f',
+                                onSwipe: _handleSwipe,
+                                onWordTap: _handleWordTap,
+                                onSelectionChanged: _handleSelectionChanged,
+                                onZoomChanged: (_) {
+                                  _scheduleGeometryRefresh();
+                                  if (mounted) setState(() {});
+                                },
+                              ),
+                              if (_showGeometryOverlay &&
+                                  (_showHitBounds || _showInkBounds) &&
+                                  _hitAreas.isNotEmpty)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _QvpGeometryPainter(
+                                        areas: _hitAreas,
+                                        controller: _viewController,
+                                        showHitBounds: _showHitBounds,
+                                        showInkBounds: _showInkBounds,
+                                        showWordIndexes: _showWordIndexes,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   )
@@ -281,5 +472,216 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildGeometryToolbar() {
+    return SizedBox(
+      height: 46,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Row(
+          children: [
+            FilterChip(
+              label: const Text('حدود اللمس'),
+              selected: _showHitBounds,
+              onSelected: (value) => setState(() => _showHitBounds = value),
+              visualDensity: VisualDensity.compact,
+            ),
+            const SizedBox(width: 6),
+            FilterChip(
+              label: const Text('حدود الحبر'),
+              selected: _showInkBounds,
+              onSelected: (value) => setState(() => _showInkBounds = value),
+              visualDensity: VisualDensity.compact,
+            ),
+            const SizedBox(width: 6),
+            FilterChip(
+              label: const Text('أرقام الكلمات'),
+              selected: _showWordIndexes,
+              onSelected: (value) => setState(() => _showWordIndexes = value),
+              visualDensity: VisualDensity.compact,
+            ),
+            const SizedBox(width: 6),
+            FilterChip(
+              label: const Text('إظهار الهندسة'),
+              selected: _showGeometryOverlay,
+              onSelected: (value) =>
+                  setState(() => _showGeometryOverlay = value),
+              visualDensity: VisualDensity.compact,
+            ),
+            const SizedBox(width: 6),
+            ActionChip(
+              avatar: const Icon(Icons.zoom_out_map, size: 16),
+              label: const Text('Reflow +'),
+              onPressed: _page == null || _isLoading ? null : _increaseReflow,
+              visualDensity: VisualDensity.compact,
+            ),
+            const SizedBox(width: 6),
+            ActionChip(
+              avatar: const Icon(Icons.fit_screen, size: 16),
+              label: const Text('صفحة مطبوعة'),
+              onPressed: _page == null || _isLoading
+                  ? null
+                  : _resetPrintedLayout,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGeometryStatus(int zoomStep) {
+    final report = _geometryReport;
+    final summary = report == null
+        ? 'هندسة الكلمات: قيد القياس'
+        : 'المناطق: ${report.totalAreas} • '
+            'مطابقة: ${report.resolvedAreas.length} • '
+            'مشكلات: ${report.errorCount}';
+
+    final tap = _lastTappedWordKey == null
+        ? 'انقر كلمة لاختبار هويتها'
+        : 'النقرة: $_lastTappedWordKey • '
+            '${_lastTapIdentityMatches == true ? 'متطابقة' : 'غير متطابقة'}';
+
+    final selection = _lastSelectedWordKeys.isEmpty
+        ? 'التحديد المطوّل: لا يوجد'
+        : 'تحديد: ${_lastSelectedWordKeys.length} كلمة '
+            '(${_lastSelectedWordKeys.take(3).join(', ')}'
+            '${_lastSelectedWordKeys.length > 3 ? '…' : ''})';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      color: const Color(0xFFF7F6F0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$summary • خطوة التخطيط: $zoomStep',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: report == null || report.isValid
+                  ? const Color(0xFF526F60)
+                  : const Color(0xFFB54735),
+            ),
+          ),
+          Text(
+            _geometryError ?? tap,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10, color: Color(0xFF526F60)),
+          ),
+          Text(
+            selection,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10, color: Color(0xFF526F60)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Paints layout-space QVP hit/ink rectangles using the same camera transform as QvpPageView.
+///
+/// QvpHitArea values from hitAreasView() are layout viewport pixels. The controller maps
+/// layout points into this overlay's widget-local pixels using offset + scale * point.
+class _QvpGeometryPainter extends CustomPainter {
+  _QvpGeometryPainter({
+    required this.areas,
+    required this.controller,
+    required this.showHitBounds,
+    required this.showInkBounds,
+    required this.showWordIndexes,
+  }) : super(repaint: controller);
+
+  final List<QvpHitArea> areas;
+  final QvpViewController controller;
+  final bool showHitBounds;
+  final bool showInkBounds;
+  final bool showWordIndexes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (areas.isEmpty || controller.scale <= 0) return;
+
+    final inverseScale = 1 / controller.scale;
+    final hitPaint = Paint()
+      ..color = const Color(0xFF168AAD)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2 * inverseScale
+      ..isAntiAlias = true;
+    final inkFillPaint = Paint()
+      ..color = const Color(0x44E76F51)
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    final inkStrokePaint = Paint()
+      ..color = const Color(0xFFE76F51)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4 * inverseScale
+      ..isAntiAlias = true;
+
+    canvas.save();
+    canvas.translate(controller.offsetX, controller.offsetY);
+    canvas.scale(controller.scale);
+
+    final labelStride = math.max(1, areas.length ~/ 36);
+    for (var i = 0; i < areas.length; i++) {
+      final area = areas[i];
+      final hitRect = Rect.fromLTRB(area.x0, area.y0, area.x1, area.y1);
+      final inkRect = Rect.fromLTRB(
+        area.inkX0,
+        area.inkY0,
+        area.inkX1,
+        area.inkY1,
+      );
+
+      if (showHitBounds) {
+        canvas.drawRect(hitRect, hitPaint);
+      }
+      if (showInkBounds) {
+        canvas.drawRect(inkRect, inkFillPaint);
+        canvas.drawRect(inkRect, inkStrokePaint);
+      }
+
+      if (showWordIndexes && i % labelStride == 0) {
+        final label = TextPainter(
+          text: TextSpan(
+            text: '${area.word}',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 10 * inverseScale,
+              fontWeight: FontWeight.w700,
+              backgroundColor: const Color(0xCC168AAD),
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        label.paint(
+          canvas,
+          Offset(
+            hitRect.center.dx - label.width / 2,
+            hitRect.center.dy - label.height / 2,
+          ),
+        );
+      }
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _QvpGeometryPainter oldDelegate) {
+    return oldDelegate.areas != areas ||
+        oldDelegate.controller != controller ||
+        oldDelegate.showHitBounds != showHitBounds ||
+        oldDelegate.showInkBounds != showInkBounds ||
+        oldDelegate.showWordIndexes != showWordIndexes;
   }
 }
