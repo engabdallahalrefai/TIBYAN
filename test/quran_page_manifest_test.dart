@@ -2,7 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tibyan/features/mushaf/data/quran_page_manifest.dart';
 
 void main() {
-  const digest = '0123456789abcdef0123456789abcdef'
+  const digest =
+      '0123456789abcdef0123456789abcdef'
       '0123456789abcdef0123456789abcdef';
 
   group('QuranPageManifest', () {
@@ -11,16 +12,8 @@ void main() {
         'version': 'v0.6.0',
         'base': 'https://cdn.quran.ws/qvp/v0.6.0/',
         'files': [
-          {
-            'name': '001.qvp',
-            'bytes': 128,
-            'sha256': digest,
-          },
-          {
-            'name': '001.words.json',
-            'bytes': 32,
-            'sha256': digest,
-          },
+          {'name': '001.qvp', 'bytes': 128, 'sha256': digest},
+          {'name': '001.words.json', 'bytes': 32, 'sha256': digest},
         ],
       });
 
@@ -68,11 +61,7 @@ void main() {
         'version': 'v0.6.0',
         'base': 'https://cdn.quran.ws/qvp/v0.6.0/',
         'files': [
-          {
-            'name': '001.qvp',
-            'bytes': 128,
-            'sha256': digest,
-          },
+          {'name': '001.qvp', 'bytes': 128, 'sha256': digest},
         ],
       });
 

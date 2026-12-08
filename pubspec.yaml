@@ -71,6 +71,7 @@ flutter:
     - assets/images/
     - assets/images/mushaf/
     - assets/icons/
+    - assets/data/quran/ornaments.qvo
 
   # To add assets to your application, add an assets section, like this:
   # assets:

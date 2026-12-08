@@ -25,8 +25,7 @@ class QuranPageRepository {
   static const String dataVersion = 'v0.6.0';
   static const String _manifestUrl =
       'https://cdn.quran.ws/qvp/v0.6.0/manifest.json';
-  static const String _expectedBaseUrl =
-      'https://cdn.quran.ws/qvp/v0.6.0/';
+  static const String _expectedBaseUrl = 'https://cdn.quran.ws/qvp/v0.6.0/';
   static const Duration _requestTimeout = Duration(seconds: 30);
 
   final http.Client _client;
@@ -149,9 +148,7 @@ class QuranPageRepository {
     // cached page never waits for a network timeout when the device is offline.
     if (await cacheFile.exists()) {
       try {
-        final cached = QuranPageManifest.decode(
-          await cacheFile.readAsString(),
-        );
+        final cached = QuranPageManifest.decode(await cacheFile.readAsString());
         _validateManifest(cached);
         return cached;
       } catch (_) {
@@ -184,9 +181,7 @@ class QuranPageRepository {
       );
     }
     if (manifest.base.toString() != _expectedBaseUrl) {
-      throw FormatException(
-        'Unexpected Quran CDN base URL: ${manifest.base}.',
-      );
+      throw FormatException('Unexpected Quran CDN base URL: ${manifest.base}.');
     }
   }
 
@@ -197,12 +192,7 @@ class QuranPageRepository {
   Future<Directory> _resolveDataDirectory() async {
     final support = await _supportDirectoryProvider();
     return Directory(
-      path.join(
-        support.path,
-        'quran_engine',
-        editionId,
-        dataVersion,
-      ),
+      path.join(support.path, 'quran_engine', editionId, dataVersion),
     );
   }
 

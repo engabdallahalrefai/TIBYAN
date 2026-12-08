@@ -25,11 +25,7 @@ void main() {
         'version': QuranPageRepository.dataVersion,
         'base': 'https://cdn.quran.ws/qvp/v0.6.0/',
         'files': [
-          {
-            'name': '001.qvp',
-            'bytes': pageBytes.length,
-            'sha256': digest,
-          },
+          {'name': '001.qvp', 'bytes': pageBytes.length, 'sha256': digest},
         ],
       });
     });
@@ -123,40 +119,42 @@ void main() {
       }
     });
 
-    test('rejects a download whose digest does not match the manifest',
-        () async {
-      final wrongBytes = Uint8List.fromList(utf8.encode('corrupt-page'));
-      final client = MockClient((request) async {
-        if (request.url.path.endsWith('/manifest.json')) {
-          return http.Response(manifestBody, 200);
-        }
-        if (request.url.path.endsWith('/001.qvp')) {
-          return http.Response.bytes(wrongBytes, 200);
-        }
-        return http.Response('Not found', 404);
-      });
+    test(
+      'rejects a download whose digest does not match the manifest',
+      () async {
+        final wrongBytes = Uint8List.fromList(utf8.encode('corrupt-page'));
+        final client = MockClient((request) async {
+          if (request.url.path.endsWith('/manifest.json')) {
+            return http.Response(manifestBody, 200);
+          }
+          if (request.url.path.endsWith('/001.qvp')) {
+            return http.Response.bytes(wrongBytes, 200);
+          }
+          return http.Response('Not found', 404);
+        });
 
-      final repository = QuranPageRepository(
-        client: client,
-        supportDirectoryProvider: () async => supportDirectory,
-      );
-
-      try {
-        await expectLater(
-          repository.loadPage(1),
-          throwsA(isA<FormatException>()),
+        final repository = QuranPageRepository(
+          client: client,
+          supportDirectoryProvider: () async => supportDirectory,
         );
 
-        final pageFile = File(
-          '${supportDirectory.path}/quran_engine/'
-          '${QuranPageRepository.editionId}/'
-          '${QuranPageRepository.dataVersion}/pages/001.qvp',
-        );
-        expect(await pageFile.exists(), isFalse);
-      } finally {
-        repository.dispose();
-        client.close();
-      }
-    });
+        try {
+          await expectLater(
+            repository.loadPage(1),
+            throwsA(isA<FormatException>()),
+          );
+
+          final pageFile = File(
+            '${supportDirectory.path}/quran_engine/'
+            '${QuranPageRepository.editionId}/'
+            '${QuranPageRepository.dataVersion}/pages/001.qvp',
+          );
+          expect(await pageFile.exists(), isFalse);
+        } finally {
+          repository.dispose();
+          client.close();
+        }
+      },
+    );
   });
 }

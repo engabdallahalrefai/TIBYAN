@@ -66,12 +66,7 @@ class QvpGeometryReport {
         continue;
       }
 
-      final hitIsValid = _isValidRect(
-        area.x0,
-        area.y0,
-        area.x1,
-        area.y1,
-      );
+      final hitIsValid = _isValidRect(area.x0, area.y0, area.x1, area.y1);
       if (!hitIsValid) {
         invalidHitBounds++;
         continue;
@@ -90,7 +85,8 @@ class QvpGeometryReport {
         invalidInkBounds++;
       }
 
-      final inkIsWithinHit = inkIsValid &&
+      final inkIsWithinHit =
+          inkIsValid &&
           _containsRect(
             area.x0,
             area.y0,

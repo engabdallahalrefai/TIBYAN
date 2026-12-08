@@ -114,7 +114,7 @@ packages:
     source: hosted
     version: "1.16.2"
   crypto:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: crypto
       sha256: e3626ae6270383c9e3a549f34c9e4cd26c09ae6a9adaab2bf4737a00340efdc4
@@ -241,7 +241,7 @@ packages:
     source: hosted
     version: "2.0.2"
   http:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: http
       sha256: "87721a4a50b19c7f1d49001e51409bddc46303966ce89a65af4f4e6004896412"
@@ -417,7 +417,7 @@ packages:
     source: hosted
     version: "1.1.0"
   path_provider:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: path_provider
       sha256: a7f4874f987173da295a61c181b8ee71dab59b332a486b391babf26a1b884825
@@ -512,6 +512,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
+  qvp_flutter:
+    dependency: "direct main"
+    description:
+      name: qvp_flutter
+      sha256: "1f6d97feac08c1399e2b882dd0daf6b080572853d767d0a30a23cf257635c864"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.11.0"
   record_use:
     dependency: transitive
     description:

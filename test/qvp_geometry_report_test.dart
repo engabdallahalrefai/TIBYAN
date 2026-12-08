@@ -2,12 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qvp_flutter/qvp_flutter.dart';
 import 'package:tibyan/features/mushaf/diagnostics/qvp_geometry_report.dart';
 
-QvpWordInfo _word({
-  int index = 0,
-  int surah = 1,
-  int ayah = 1,
-  int word = 1,
-}) {
+QvpWordInfo _word({int index = 0, int surah = 1, int ayah = 1, int word = 1}) {
   return QvpWordInfo(
     index: index,
     surah: surah,
@@ -78,15 +73,18 @@ void main() {
       expect(report.isValid, isFalse);
     });
 
-    test('rejects a word record whose index disagrees with its list position', () {
-      final report = QvpGeometryReport.inspect(
-        words: [_word(index: 7)],
-        areas: [_area(word: 0)],
-      );
+    test(
+      'rejects a word record whose index disagrees with its list position',
+      () {
+        final report = QvpGeometryReport.inspect(
+          words: [_word(index: 7)],
+          areas: [_area(word: 0)],
+        );
 
-      expect(report.wordIndexMismatches, 1);
-      expect(report.resolvedAreas, isEmpty);
-    });
+        expect(report.wordIndexMismatches, 1);
+        expect(report.resolvedAreas, isEmpty);
+      },
+    );
 
     test('rejects non-finite or zero-sized hit bounds', () {
       final report = QvpGeometryReport.inspect(
@@ -104,9 +102,7 @@ void main() {
     test('keeps hit mapping when valid ink extends outside the hit band', () {
       final report = QvpGeometryReport.inspect(
         words: [_word()],
-        areas: [
-          _area(inkY0: 17.5),
-        ],
+        areas: [_area(inkY0: 17.5)],
       );
 
       expect(report.invalidInkBounds, 0);
@@ -123,9 +119,7 @@ void main() {
     test('keeps hit mapping but marks malformed ink bounds as a warning', () {
       final report = QvpGeometryReport.inspect(
         words: [_word()],
-        areas: [
-          _area(inkX0: double.infinity),
-        ],
+        areas: [_area(inkX0: double.infinity)],
       );
 
       expect(report.invalidInkBounds, 1);

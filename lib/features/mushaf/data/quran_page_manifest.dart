@@ -115,7 +115,9 @@ class QuranPageManifest {
     final fileName = '${pageNumber.toString().padLeft(3, '0')}.qvp';
     final asset = files[fileName];
     if (asset == null) {
-      throw StateError('Page $pageNumber is missing from Quran release $version.');
+      throw StateError(
+        'Page $pageNumber is missing from Quran release $version.',
+      );
     }
     return asset;
   }

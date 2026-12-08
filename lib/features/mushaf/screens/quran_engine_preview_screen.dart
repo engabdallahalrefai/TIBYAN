@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qvp_flutter/qvp_flutter.dart';
 
 import '../data/quran_page_repository.dart';
@@ -30,7 +31,11 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
   GlobalKey<QvpPageViewState> _pageViewKey = GlobalKey<QvpPageViewState>();
   final TextEditingController _pageNumberController = TextEditingController();
 
+  static const String _ornamentsAsset = 'assets/data/quran/ornaments.qvo';
+  static const String _ornamentStyle = 'mushaf-hafs-madinah-mumtaza';
+
   QvpEngine? _engine;
+  QvpOrnaments? _ornaments;
   QvpPage? _page;
 
   int _currentPage = 1;
@@ -40,12 +45,17 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
   bool _isLoading = true;
   String? _error;
 
-  List<QvpHitArea> _hitAreas = const [];
+  List<QvpResolvedWordArea> _hitAreas = const [];
   QvpGeometryReport? _geometryReport;
   Size _lastObservedViewportSize = Size.zero;
   String? _lastTappedWordKey;
+  String? _lastTappedWordText;
+  String? _lastTappedAyahKey;
+  int? _lastTappedWordIndex;
+  int? _tapHighlightHandle;
   bool? _lastTapIdentityMatches;
   List<String> _lastSelectedWordKeys = const [];
+  String _lastSelectedText = '';
   String? _geometryError;
 
   bool _showGeometryOverlay = true;
@@ -63,7 +73,37 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
 
   Future<void> _initialize() async {
     try {
-      _engine = QvpEngine.open();
+      final data = await rootBundle.load(_ornamentsAsset);
+      if (!mounted) return;
+
+      final ornamentBytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+
+      final engine = QvpEngine.open();
+      _engine = engine;
+
+      final ornaments = engine.loadOrnaments(ornamentBytes);
+      _ornaments = ornaments;
+
+      final matchingStyles = ornaments
+          .styles()
+          .where((item) => item.style == _ornamentStyle)
+          .toList(growable: false);
+
+      if (matchingStyles.length != 1 || !matchingStyles.single.isComplete) {
+        throw StateError(
+          'QVP ornaments do not contain a complete style: $_ornamentStyle.',
+        );
+      }
+
+      debugPrint(
+        'QVP ornaments loaded: '
+        'style=$_ornamentStyle, '
+        'ornaments=${ornaments.count}, '
+        'bytes=${ornamentBytes.length}',
+      );
       await _loadPage(_currentPage);
     } catch (error) {
       if (!mounted) return;
@@ -78,6 +118,16 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
     if (pageNumber < 1 || pageNumber > 604) return;
 
     final request = ++_loadRequest;
+
+    final activePage = _page;
+    final activeHighlight = _tapHighlightHandle;
+    if (activePage != null &&
+        !activePage.isDisposed &&
+        activeHighlight != null) {
+      activePage.removeHighlight(activeHighlight);
+    }
+    _tapHighlightHandle = null;
+
     setState(() {
       _isLoading = true;
       _error = null;
@@ -86,8 +136,12 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
       _hitAreas = const [];
       _lastObservedViewportSize = Size.zero;
       _lastTappedWordKey = null;
+      _lastTappedWordText = null;
+      _lastTappedAyahKey = null;
+      _lastTappedWordIndex = null;
       _lastTapIdentityMatches = null;
       _lastSelectedWordKeys = const [];
+      _lastSelectedText = '';
     });
 
     try {
@@ -100,6 +154,37 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
       }
 
       final nextPage = engine.loadPage(bytes);
+
+      try {
+        final ornaments = _ornaments;
+
+        if (ornaments == null) {
+          throw StateError('QVP ornaments are not initialized.');
+        }
+
+        final dressInfo = nextPage.dress(
+          ornaments,
+          const QvpDressSpec(style: _ornamentStyle),
+        );
+
+        if (dressInfo == null) {
+          throw StateError(
+            'QVP rejected the ornament style "$_ornamentStyle" '
+            'for page $pageNumber.',
+          );
+        }
+
+        debugPrint(
+          'QVP page $pageNumber dressed: '
+          'ayah marks=${dressInfo.ayahMarks}, '
+          'surah headers=${dressInfo.surahHeaders}, '
+          'frame repeats=${dressInfo.frameRepeats}, '
+          'draws=${dressInfo.draws}',
+        );
+      } catch (_) {
+        nextPage.dispose();
+        rethrow;
+      }
       final previousPage = _page;
 
       setState(() {
@@ -125,7 +210,9 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
       if (pageNumber < 604) {
         unawaited(
           _repository.prefetchPage(pageNumber + 1).catchError((Object error) {
-            debugPrint('QVP prefetch failed for page ${pageNumber + 1}: $error');
+            debugPrint(
+              'QVP prefetch failed for page ${pageNumber + 1}: $error',
+            );
           }),
         );
       }
@@ -196,17 +283,42 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
       }
 
       final areas = page.hitAreasView();
-      final report = QvpGeometryReport.inspect(
-        words: page.words,
-        areas: areas,
+      final report = QvpGeometryReport.inspect(words: page.words, areas: areas);
+      debugPrint(
+        '[QVP GEOMETRY] '
+        'page=$_currentPage '
+        'words=${page.words.length} '
+        'areas=${areas.length} '
+        'resolved=${report.resolvedAreas.length} '
+        'errors=${report.errorCount} '
+        'invalidWordIndexes=${report.invalidWordIndexes} '
+        'wordIndexMismatches=${report.wordIndexMismatches} '
+        'invalidHitBounds=${report.invalidHitBounds} '
+        'invalidInkBounds=${report.invalidInkBounds} '
+        'inkOutsideHitBounds=${report.inkOutsideHitBounds} '
+        'duplicateWordIndexes=${report.duplicateWordIndexes}',
       );
+
+      for (var i = 0; i < areas.length && i < 12; i++) {
+        final area = areas[i];
+        final validIndex = area.word >= 0 && area.word < page.words.length;
+        final word = validIndex ? page.words[area.word] : null;
+
+        debugPrint(
+          '[QVP AREA $i] '
+          'wordIndex=${area.word} '
+          'mappedIndex=${word?.index} '
+          'wordKey=${word?.wordKey} '
+          'hit=(${area.x0},${area.y0},${area.x1},${area.y1}) '
+          'ink=(${area.inkX0},${area.inkY0},'
+          '${area.inkX1},${area.inkY1})',
+        );
+      }
 
       setState(() {
         _geometryReport = report;
         // Invalid mappings are kept in the report but excluded from the overlay.
-        _hitAreas = report.resolvedAreas
-            .map((resolved) => resolved.area)
-            .toList(growable: false);
+        _hitAreas = report.resolvedAreas;
         _geometryError = null;
       });
     } catch (error) {
@@ -219,11 +331,57 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
   }
 
   void _handleWordTap(QvpWordInfo word, QvpHit hit) {
-    if (!mounted) return;
+    final page = _page;
+    if (!mounted || page == null || page.isDisposed) return;
+
+    final target = <int>[word.index];
+    final currentHandle = _tapHighlightHandle;
+
+    // Move the existing highlight when possible; otherwise create one.
+    if (currentHandle == null || !page.moveHighlight(currentHandle, target)) {
+      if (currentHandle != null) {
+        page.removeHighlight(currentHandle);
+      }
+
+      _tapHighlightHandle = page.highlight(
+        target,
+        const QvpHighlightStyle(
+          mode: 'band',
+          band: 0xE9B9A766,
+          padX: 1.2,
+          padY: 0,
+          ms: 140,
+        ),
+      );
+    }
+
     setState(() {
       _lastTappedWordKey = word.wordKey;
+      _lastTappedWordText = word.text;
+      _lastTappedAyahKey = word.ayahKey;
+      _lastTappedWordIndex = word.index;
       _lastTapIdentityMatches =
           hit.word == word.index && hit.wordKey == word.wordKey;
+    });
+  }
+
+  void _clearTappedWord() {
+    final page = _page;
+    final handle = _tapHighlightHandle;
+
+    if (page != null && !page.isDisposed && handle != null) {
+      page.removeHighlight(handle);
+    }
+
+    _tapHighlightHandle = null;
+
+    if (!mounted) return;
+    setState(() {
+      _lastTappedWordKey = null;
+      _lastTappedWordText = null;
+      _lastTappedAyahKey = null;
+      _lastTappedWordIndex = null;
+      _lastTapIdentityMatches = null;
     });
   }
 
@@ -237,10 +395,18 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
       keys.add(page.words[index].wordKey);
     }
 
+    final selectedText = keys.isEmpty
+        ? ''
+        : page.selectionText('rasmUthmani', true);
+
     if (!mounted) return;
     setState(() {
       _lastSelectedWordKeys = List.unmodifiable(keys);
+      _lastSelectedText = selectedText;
     });
+  }
+  void _clearWordSelection() {
+    _pageViewKey.currentState?.clearSelection();
   }
 
   void _moveToZoomStep(int requestedStep) {
@@ -276,10 +442,7 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 2),
-      ),
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
     );
   }
 
@@ -295,6 +458,7 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
     _loadRequest++;
     _geometryRefreshGeneration++;
     _page?.dispose();
+    _ornaments?.dispose();
     _engine?.dispose();
     _viewController.dispose();
     _pageNumberController.dispose();
@@ -454,9 +618,7 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
                             Text(
                               _error!,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Color(0xFF9E3328),
-                              ),
+                              style: const TextStyle(color: Color(0xFF9E3328)),
                             ),
                             const SizedBox(height: 8),
                             OutlinedButton.icon(
@@ -542,19 +704,19 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
     final summary = report == null
         ? 'هندسة الكلمات: قيد القياس'
         : 'المناطق: ${report.totalAreas} • '
-            'مطابقة: ${report.resolvedAreas.length} • '
-            'مشكلات: ${report.errorCount}';
+              'مطابقة: ${report.resolvedAreas.length} • '
+              'أخطاء: ${report.errorCount} • تحذيرات: ${report.warningCount}';
 
     final tap = _lastTappedWordKey == null
         ? 'انقر كلمة لاختبار هويتها'
         : 'النقرة: $_lastTappedWordKey • '
-            '${_lastTapIdentityMatches == true ? 'متطابقة' : 'غير متطابقة'}';
+              '${_lastTapIdentityMatches == true ? 'متطابقة' : 'غير متطابقة'}';
 
     final selection = _lastSelectedWordKeys.isEmpty
         ? 'التحديد المطوّل: لا يوجد'
         : 'تحديد: ${_lastSelectedWordKeys.length} كلمة '
-            '(${_lastSelectedWordKeys.take(3).join(', ')}'
-            '${_lastSelectedWordKeys.length > 3 ? '…' : ''})';
+              '(${_lastSelectedWordKeys.take(3).join(', ')}'
+              '${_lastSelectedWordKeys.length > 3 ? '…' : ''})';
 
     return Container(
       width: double.infinity,
@@ -587,6 +749,75 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 10, color: Color(0xFF526F60)),
           ),
+          if (_lastSelectedText.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      _lastSelectedText,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.right,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.7,
+                        color: Color(0xFF29251F),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _clearWordSelection,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                    ),
+                    child: const Text(
+                      '\u0645\u0633\u062D \u0627\u0644\u062A\u062D\u062F\u064A\u062F',
+                      style: TextStyle(fontSize: 10),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_lastTappedWordKey != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'الكلمة: ${_lastTappedWordText ?? ''} • '
+                      'الآية: ${_lastTappedAyahKey ?? ''} • '
+                      'فهرس الصفحة: ${_lastTappedWordIndex ?? ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF29251F),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _clearTappedWord,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                    ),
+                    child: const Text(
+                      'إلغاء التحديد',
+                      style: TextStyle(fontSize: 10),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -606,7 +837,7 @@ class _QvpGeometryPainter extends CustomPainter {
     required this.showWordIndexes,
   }) : super(repaint: controller);
 
-  final List<QvpHitArea> areas;
+  final List<QvpResolvedWordArea> areas;
   final QvpViewController controller;
   final bool showHitBounds;
   final bool showInkBounds;
@@ -638,19 +869,19 @@ class _QvpGeometryPainter extends CustomPainter {
 
     final labelStride = areas.length < 36 ? 1 : areas.length ~/ 36;
     for (var i = 0; i < areas.length; i++) {
-      final area = areas[i];
+      final resolved = areas[i];
+      final area = resolved.area;
       final hitRect = Rect.fromLTRB(area.x0, area.y0, area.x1, area.y1);
-      final inkRect = Rect.fromLTRB(
-        area.inkX0,
-        area.inkY0,
-        area.inkX1,
-        area.inkY1,
-      );
-
       if (showHitBounds) {
         canvas.drawRect(hitRect, hitPaint);
       }
-      if (showInkBounds) {
+      if (showInkBounds && resolved.hasValidInkBounds) {
+        final inkRect = Rect.fromLTRB(
+          area.inkX0,
+          area.inkY0,
+          area.inkX1,
+          area.inkY1,
+        );
         canvas.drawRect(inkRect, inkFillPaint);
         canvas.drawRect(inkRect, inkStrokePaint);
       }
