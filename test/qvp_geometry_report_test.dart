@@ -101,18 +101,41 @@ void main() {
       expect(report.resolvedAreas, isEmpty);
     });
 
-    test('rejects invalid ink bounds and ink outside its hit area', () {
+    test('keeps hit mapping when valid ink extends outside the hit band', () {
+      final report = QvpGeometryReport.inspect(
+        words: [_word()],
+        areas: [
+          _area(inkY0: 17.5),
+        ],
+      );
+
+      expect(report.invalidInkBounds, 0);
+      expect(report.inkOutsideHitBounds, 1);
+      expect(report.warningCount, 1);
+      expect(report.errorCount, 0);
+      expect(report.isValid, isTrue);
+      expect(report.resolvedAreas, hasLength(1));
+      expect(report.resolvedAreas.single.hasValidInkBounds, isTrue);
+      expect(report.resolvedAreas.single.inkWithinHitBounds, isFalse);
+      expect(report.resolvedAreas.single.wordKey, '1:1:1');
+    });
+
+    test('keeps hit mapping but marks malformed ink bounds as a warning', () {
       final report = QvpGeometryReport.inspect(
         words: [_word()],
         areas: [
           _area(inkX0: double.infinity),
-          _area(word: 0, inkX0: 7, inkY0: 20, inkX1: 30, inkY1: 40),
         ],
       );
 
       expect(report.invalidInkBounds, 1);
-      expect(report.inkOutsideHitBounds, 1);
-      expect(report.resolvedAreas, isEmpty);
+      expect(report.inkOutsideHitBounds, 0);
+      expect(report.warningCount, 1);
+      expect(report.errorCount, 0);
+      expect(report.isValid, isTrue);
+      expect(report.resolvedAreas, hasLength(1));
+      expect(report.resolvedAreas.single.hasValidInkBounds, isFalse);
+      expect(report.resolvedAreas.single.inkWithinHitBounds, isFalse);
     });
 
     test('counts duplicate word areas', () {
