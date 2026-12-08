@@ -27,8 +27,7 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
 
   final QuranPageRepository _repository = QuranPageRepository();
   final QvpViewController _viewController = QvpViewController();
-  final GlobalKey<QvpPageViewState> _pageViewKey =
-      GlobalKey<QvpPageViewState>();
+  GlobalKey<QvpPageViewState> _pageViewKey = GlobalKey<QvpPageViewState>();
   final TextEditingController _pageNumberController = TextEditingController();
 
   QvpEngine? _engine;
@@ -104,6 +103,8 @@ class _QuranEnginePreviewScreenState extends State<QuranEnginePreviewScreen> {
       final previousPage = _page;
 
       setState(() {
+        // A new page gets a fresh QVP view state and starts at its printed layout.
+        _pageViewKey = GlobalKey<QvpPageViewState>();
         _page = nextPage;
         _currentPage = pageNumber;
         _lastLoadedBytes = bytes.length;
