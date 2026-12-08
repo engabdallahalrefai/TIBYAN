@@ -24,13 +24,15 @@ class QvpGeometryReport {
   final int inkOutsideHitBounds;
   final int duplicateWordIndexes;
 
+  /// Structural errors that invalidate semantic mapping or hit geometry.
   int get errorCount =>
       invalidWordIndexes +
       wordIndexMismatches +
       invalidHitBounds +
-      invalidInkBounds +
-      inkOutsideHitBounds +
       duplicateWordIndexes;
+
+  /// Visual diagnostics that do not invalidate the word-to-hit-area mapping.
+  int get warningCount => invalidInkBounds + inkOutsideHitBounds;
 
   bool get isValid => errorCount == 0;
 
@@ -75,6 +77,9 @@ class QvpGeometryReport {
         continue;
       }
 
+      // QVP defines hit bounds from the line band and word-gap partition,
+      // while ink bounds come from the word's actual glyph bounding box.
+      // They are independent rectangles; ink is not required to fit inside hit.
       final inkIsValid = _isValidRect(
         area.inkX0,
         area.inkY0,
@@ -83,28 +88,32 @@ class QvpGeometryReport {
       );
       if (!inkIsValid) {
         invalidInkBounds++;
-        continue;
       }
 
-      if (!_containsRect(
-        area.x0,
-        area.y0,
-        area.x1,
-        area.y1,
-        area.inkX0,
-        area.inkY0,
-        area.inkX1,
-        area.inkY1,
-      )) {
+      final inkIsWithinHit = inkIsValid &&
+          _containsRect(
+            area.x0,
+            area.y0,
+            area.x1,
+            area.y1,
+            area.inkX0,
+            area.inkY0,
+            area.inkX1,
+            area.inkY1,
+          );
+      if (inkIsValid && !inkIsWithinHit) {
         inkOutsideHitBounds++;
-        continue;
       }
 
+      // A valid semantic mapping and hit box remain useful even when
+      // the optional ink overlay geometry needs to be skipped or warned.
       resolved.add(
         QvpResolvedWordArea(
           wordIndex: word.index,
           wordKey: word.wordKey,
           area: area,
+          hasValidInkBounds: inkIsValid,
+          inkWithinHitBounds: inkIsWithinHit,
         ),
       );
     }
@@ -154,9 +163,17 @@ class QvpResolvedWordArea {
     required this.wordIndex,
     required this.wordKey,
     required this.area,
+    required this.hasValidInkBounds,
+    required this.inkWithinHitBounds,
   });
 
   final int wordIndex;
   final String wordKey;
   final QvpHitArea area;
+
+  /// False means the caller must not construct or paint the ink rectangle.
+  final bool hasValidInkBounds;
+
+  /// False is a warning only: QVP's line-band hit bounds need not contain ink.
+  final bool inkWithinHitBounds;
 }
